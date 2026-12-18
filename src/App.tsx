@@ -111,6 +111,10 @@ const SECTION_META: Record<Exclude<AdminSection, 'editar-os'>, { title: string; 
 export default function App() {
   const {
     state,
+    loading,
+    error,
+    clearError,
+    reloadState,
     toggleWorkshopOpen,
     updateSettings,
     updateShowcaseConfig,
@@ -272,7 +276,37 @@ export default function App() {
     };
   }, []);
 
-  if (!state || !authChecked) {
+  if (error && !state) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] text-[var(--text-primary)] px-page-margin">
+        <div className="max-w-lg w-full rounded-xl bg-[var(--bg-surface)] border border-[var(--border-color)] p-gutter-xl flex flex-col gap-gutter-lg text-center shadow-lg">
+          <h1 className="font-headline text-headline-lg text-[var(--text-primary)]">
+            Erro de conexão com o banco de dados
+          </h1>
+          <p className="font-body text-body-md text-[var(--text-secondary)]">
+            {error}
+          </p>
+          <p className="font-body text-body-sm text-[var(--text-secondary)]">
+            Verifique se o arquivo <code className="font-mono">.env</code> possui{' '}
+            <code className="font-mono">VITE_SUPABASE_URL</code> e{' '}
+            <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> e se o script{' '}
+            <code className="font-mono">supabase/schema.sql</code> já foi executado no Supabase.
+          </p>
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => void reloadState()}
+              className="px-gutter-lg py-gutter-sm rounded-lg bg-[var(--color-green)] text-[#041508] font-medium text-label-lg hover:bg-[var(--color-green-hover)] transition-colors"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading || !state || !authChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] text-[var(--text-primary)] font-body text-body-md">
         Carregando sistema da oficina...
@@ -282,6 +316,7 @@ export default function App() {
 
   const handleLoginSuccess = async () => {
     const emp = await oficinaService.getCurrentSessionEmployee();
+    await reloadState();
     const perms = emp
       ? normalizePermissions(emp.permissoes, emp.cargo)
       : FULL_ADMIN_PERMISSIONS;
@@ -305,6 +340,7 @@ export default function App() {
 
   const handleLogout = async () => {
     await oficinaService.logoutAdmin();
+    await reloadState();
     setIsAuthenticated(false);
     setCurrentEmployee(null);
     navigate({ view: 'login' });
@@ -369,6 +405,7 @@ export default function App() {
           onLoginSuccess={async () => {
             if (route.view === 'admin' && !isAuthenticated) {
               const emp = await oficinaService.getCurrentSessionEmployee();
+              await reloadState();
               setCurrentEmployee(emp);
               setIsAuthenticated(true);
               if (emp) {
@@ -676,6 +713,21 @@ export default function App() {
 
   return (
     <>
+      {error && (
+        <div
+          role="alert"
+          className="no-print fixed bottom-4 right-4 z-50 max-w-md rounded-lg bg-red-950/95 border border-red-500/40 text-red-100 px-gutter-md py-gutter-sm shadow-xl flex items-center justify-between gap-gutter-md"
+        >
+          <span className="font-body text-body-sm">{error}</span>
+          <button
+            type="button"
+            onClick={clearError}
+            className="text-red-200 hover:text-white font-label text-label-sm shrink-0"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
       <div className={receiptOrder || receiptBudget ? 'no-print' : undefined}>{renderContent()}</div>
 
       <NewOsModal

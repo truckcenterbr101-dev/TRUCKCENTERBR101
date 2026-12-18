@@ -1,6 +1,12 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
+function normalizeSupabaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  return trimmed.replace(/\/rest\/v1$/i, '');
+}
+
+const rawSupabaseUrl = import.meta.env.VITE_SUPABASE_URL ?? '';
+const supabaseUrl = normalizeSupabaseUrl(rawSupabaseUrl);
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
 
 function isValidHttpUrl(value: string): boolean {
@@ -25,7 +31,26 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
     })
   : null;
 
-export function getSupabaseClient(): SupabaseClient | null {
+export function getSupabaseClient(): SupabaseClient {
+  if (!supabase) {
+    throw new Error(
+      'Supabase não configurado. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no arquivo .env.'
+    );
+  }
   return supabase;
 }
 
+/**
+ * Cliente efêmero sem persistência de sessão para criar usuários no Supabase Auth
+ * a partir do painel administrativo sem encerrar a sessão do administrador atual.
+ */
+export function createEphemeralSupabaseClient(): SupabaseClient | null {
+  if (!isSupabaseConfigured) return null;
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}

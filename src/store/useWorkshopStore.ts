@@ -24,52 +24,95 @@ import {
 
 export function useWorkshopStore() {
   const [state, setState] = useState<WorkshopState | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const clearError = useCallback(() => setError(null), []);
+
+  const reloadState = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const loaded = await oficinaService.loadState();
+      setState(loaded);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Erro de conexão com o Supabase. Verifique o arquivo .env e a execução do schema.sql.';
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    oficinaService.loadState().then((loaded) => {
-      if (active) setState(loaded);
-    });
-    return () => {
-      active = false;
-    };
+    void reloadState();
+  }, [reloadState]);
+
+  const runAction = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
+    setError(null);
+    try {
+      return await fn();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erro ao executar operação no Supabase.';
+      setError(msg);
+      throw err;
+    }
   }, []);
 
-  const toggleWorkshopOpen = useCallback(async () => {
-    const next = await oficinaService.toggleWorkshopOpen();
-    setState(next);
-  }, []);
+  const toggleWorkshopOpen = useCallback(
+    () =>
+      runAction(async () => {
+        const next = await oficinaService.toggleWorkshopOpen();
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const updateSettings = useCallback(async (settings: WorkshopSettings) => {
-    const next = await oficinaService.updateSettings(settings);
-    setState(next);
-  }, []);
+  const updateSettings = useCallback(
+    (settings: WorkshopSettings) =>
+      runAction(async () => {
+        const next = await oficinaService.updateSettings(settings);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const updateHighlights = useCallback(async (highlights: StructureHighlight[]) => {
-    const next = await oficinaService.updateHighlights(highlights);
-    setState(next);
-  }, []);
+  const updateHighlights = useCallback(
+    (highlights: StructureHighlight[]) =>
+      runAction(async () => {
+        const next = await oficinaService.updateHighlights(highlights);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const updateShowcaseItems = useCallback(async (showcaseItems: ShowcaseServiceItem[]) => {
-    const next = await oficinaService.updateShowcaseItems(showcaseItems);
-    setState(next);
-  }, []);
+  const updateShowcaseItems = useCallback(
+    (showcaseItems: ShowcaseServiceItem[]) =>
+      runAction(async () => {
+        const next = await oficinaService.updateShowcaseItems(showcaseItems);
+        setState(next);
+      }),
+    [runAction]
+  );
 
   const updateShowcaseConfig = useCallback(
-    async (payload: {
+    (payload: {
       showcaseTitle: string;
       showcaseSubtitle: string;
       highlights: StructureHighlight[];
       showcaseItems: ShowcaseServiceItem[];
-    }) => {
-      const next = await oficinaService.updateShowcaseConfig(payload);
-      setState(next);
-    },
-    []
+    }) =>
+      runAction(async () => {
+        const next = await oficinaService.updateShowcaseConfig(payload);
+        setState(next);
+      }),
+    [runAction]
   );
 
   const createServiceOrder = useCallback(
-    async (payload: {
+    (payload: {
       placa: string;
       modelo: string;
       ano: string;
@@ -83,83 +126,111 @@ export function useWorkshopStore() {
       informacoesVeiculo?: string;
       status?: OsStage;
       valorInicial?: number;
-    }): Promise<ServiceOrder> => {
-      const { state: next, created } = await oficinaService.createServiceOrder(payload);
-      setState(next);
-      return created;
-    },
-    []
+    }): Promise<ServiceOrder> =>
+      runAction(async () => {
+        const { state: next, created } = await oficinaService.createServiceOrder(payload);
+        setState(next);
+        return created;
+      }),
+    [runAction]
   );
 
-  const updateServiceOrder = useCallback(async (updated: ServiceOrder) => {
-    const next = await oficinaService.updateServiceOrder(updated);
-    setState(next);
-  }, []);
+  const updateServiceOrder = useCallback(
+    (updated: ServiceOrder) =>
+      runAction(async () => {
+        const next = await oficinaService.updateServiceOrder(updated);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const updateOsStage = useCallback(async (osId: string, nextStatus: OsStage) => {
-    const next = await oficinaService.updateOsStage(osId, nextStatus);
-    setState(next);
-  }, []);
+  const updateOsStage = useCallback(
+    (osId: string, nextStatus: OsStage) =>
+      runAction(async () => {
+        const next = await oficinaService.updateOsStage(osId, nextStatus);
+        setState(next);
+      }),
+    [runAction]
+  );
 
   const toggleOsChecklistItem = useCallback(
-    async (osId: string, itemId: string, concluido?: boolean) => {
-      const next = await oficinaService.toggleOsChecklistItem(osId, itemId, concluido);
-      setState(next);
-    },
-    []
+    (osId: string, itemId: string, concluido?: boolean) =>
+      runAction(async () => {
+        const next = await oficinaService.toggleOsChecklistItem(osId, itemId, concluido);
+        setState(next);
+      }),
+    [runAction]
   );
 
-  const deleteServiceOrder = useCallback(async (osId: string) => {
-    const next = await oficinaService.deleteServiceOrder(osId);
-    setState(next);
-  }, []);
+  const deleteServiceOrder = useCallback(
+    (osId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.deleteServiceOrder(osId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
   const upsertBudget = useCallback(
-    async (payload: Omit<Orcamento, 'id' | 'number'> & { id?: string; number?: string }) => {
-      const { state: next, saved } = await oficinaService.upsertBudget(payload);
-      setState(next);
-      return saved;
-    },
-    []
+    (payload: Omit<Orcamento, 'id' | 'number'> & { id?: string; number?: string }) =>
+      runAction(async () => {
+        const { state: next, saved } = await oficinaService.upsertBudget(payload);
+        setState(next);
+        return saved;
+      }),
+    [runAction]
   );
 
-  const updateBudgetStatus = useCallback(async (budgetId: string, status: BudgetStatus) => {
-    const next = await oficinaService.updateBudgetStatus(budgetId, status);
-    setState(next);
-  }, []);
+  const updateBudgetStatus = useCallback(
+    (budgetId: string, status: BudgetStatus) =>
+      runAction(async () => {
+        const next = await oficinaService.updateBudgetStatus(budgetId, status);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const deleteBudget = useCallback(async (budgetId: string) => {
-    const next = await oficinaService.deleteBudget(budgetId);
-    setState(next);
-  }, []);
+  const deleteBudget = useCallback(
+    (budgetId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.deleteBudget(budgetId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const convertBudgetToOs = useCallback(async (budgetId: string) => {
-    const res = await oficinaService.convertBudgetToOs(budgetId);
-    setState(res.state);
-    return { order: res.order, alreadyConverted: res.alreadyConverted };
-  }, []);
+  const convertBudgetToOs = useCallback(
+    (budgetId: string) =>
+      runAction(async () => {
+        const res = await oficinaService.convertBudgetToOs(budgetId);
+        setState(res.state);
+        return { order: res.order, alreadyConverted: res.alreadyConverted };
+      }),
+    [runAction]
+  );
 
   const launchOrderToCashier = useCallback(
-    async (
+    (
       os: ServiceOrder,
       formaPagamento = 'Pix',
       statusPagamento: 'Pago / Efetivado' | 'Pendente / A Pagar' = 'Pago / Efetivado',
       options?: Omit<CashierSettlementOptions, 'formaPagamento' | 'statusPagamento'>
-    ) => {
-      const { state: next, action } = await oficinaService.launchOrderToCashier(
-        os,
-        formaPagamento,
-        statusPagamento,
-        options
-      );
-      setState(next);
-      return action;
-    },
-    []
+    ) =>
+      runAction(async () => {
+        const { state: next, action } = await oficinaService.launchOrderToCashier(
+          os,
+          formaPagamento,
+          statusPagamento,
+          options
+        );
+        setState(next);
+        return action;
+      }),
+    [runAction]
   );
 
   const bookFromPortal = useCallback(
-    async (payload: {
+    (payload: {
       nome: string;
       whatsapp: string;
       placa: string;
@@ -169,37 +240,54 @@ export function useWorkshopStore() {
       horario: string;
       pin: string;
       informacoesVeiculo?: string;
-    }) => {
-      const { state: next, order, slot } = await oficinaService.bookFromPortal(payload);
-      setState(next);
-      return { order, slot };
-    },
-    []
+    }) =>
+      runAction(async () => {
+        const { state: next, order, slot } = await oficinaService.bookFromPortal(payload);
+        setState(next);
+        return { order, slot };
+      }),
+    [runAction]
   );
 
-  const upsertAgendaSlot = useCallback(async (slot: AgendaSlot) => {
-    const next = await oficinaService.upsertAgendaSlot(slot);
-    setState(next);
-  }, []);
+  const upsertAgendaSlot = useCallback(
+    (slot: AgendaSlot) =>
+      runAction(async () => {
+        const next = await oficinaService.upsertAgendaSlot(slot);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const upsertAgendaSlotsBatch = useCallback(async (slots: AgendaSlot[]) => {
-    const next = await oficinaService.upsertAgendaSlotsBatch(slots);
-    setState(next);
-  }, []);
+  const upsertAgendaSlotsBatch = useCallback(
+    (slots: AgendaSlot[]) =>
+      runAction(async () => {
+        const next = await oficinaService.upsertAgendaSlotsBatch(slots);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const cancelAgendaSlot = useCallback(async (slotId: string) => {
-    const next = await oficinaService.cancelAgendaSlot(slotId);
-    setState(next);
-  }, []);
+  const cancelAgendaSlot = useCallback(
+    (slotId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.cancelAgendaSlot(slotId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const confirmSlotToOs = useCallback(async (slotId: string): Promise<ServiceOrder | null> => {
-    const { state: next, order } = await oficinaService.confirmSlotToOs(slotId);
-    setState(next);
-    return order;
-  }, []);
+  const confirmSlotToOs = useCallback(
+    (slotId: string): Promise<ServiceOrder | null> =>
+      runAction(async () => {
+        const { state: next, order } = await oficinaService.confirmSlotToOs(slotId);
+        setState(next);
+        return order;
+      }),
+    [runAction]
+  );
 
   const quickCreateCustomer = useCallback(
-    async (payload: {
+    (payload: {
       nome: string;
       whatsapp: string;
       cpfCnpj?: string;
@@ -208,163 +296,239 @@ export function useWorkshopStore() {
       modelo: string;
       ano?: string;
       cor?: string;
-    }): Promise<Customer> => {
-      const { state: next, customer } = await oficinaService.quickCreateCustomer(payload);
-      setState(next);
-      return customer;
-    },
-    []
+    }): Promise<Customer> =>
+      runAction(async () => {
+        const { state: next, customer } = await oficinaService.quickCreateCustomer(payload);
+        setState(next);
+        return customer;
+      }),
+    [runAction]
   );
 
-  const upsertCustomer = useCallback(async (customer: Customer) => {
-    const next = await oficinaService.upsertCustomer(customer);
-    setState(next);
-  }, []);
+  const upsertCustomer = useCallback(
+    (customer: Customer) =>
+      runAction(async () => {
+        const next = await oficinaService.upsertCustomer(customer);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const deleteCustomer = useCallback(async (customerId: string) => {
-    const next = await oficinaService.deleteCustomer(customerId);
-    setState(next);
-  }, []);
+  const deleteCustomer = useCallback(
+    (customerId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.deleteCustomer(customerId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const upsertService = useCallback(async (service: CatalogService) => {
-    const next = await oficinaService.upsertService(service);
-    setState(next);
-  }, []);
+  const upsertService = useCallback(
+    (service: CatalogService) =>
+      runAction(async () => {
+        const next = await oficinaService.upsertService(service);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const deleteService = useCallback(async (serviceId: string) => {
-    const next = await oficinaService.deleteService(serviceId);
-    setState(next);
-  }, []);
+  const deleteService = useCallback(
+    (serviceId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.deleteService(serviceId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const addServiceCategory = useCallback(async (category: string) => {
-    const next = await oficinaService.addServiceCategory(category);
-    setState(next);
-  }, []);
+  const addServiceCategory = useCallback(
+    (category: string) =>
+      runAction(async () => {
+        const next = await oficinaService.addServiceCategory(category);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const toggleServiceOnline = useCallback(async (serviceId: string) => {
-    const next = await oficinaService.toggleServiceOnline(serviceId);
-    setState(next);
-  }, []);
+  const toggleServiceOnline = useCallback(
+    (serviceId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.toggleServiceOnline(serviceId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
   const addTransaction = useCallback(
-    async (
+    (
       tx: Omit<FinancialTransaction, 'id'>,
       recurrence?: { frequencia: RecurrenceFrequency; diaVencimento: number }
-    ) => {
-      const next = await oficinaService.addTransaction(tx, recurrence);
-      setState(next);
-    },
-    []
+    ) =>
+      runAction(async () => {
+        const next = await oficinaService.addTransaction(tx, recurrence);
+        setState(next);
+      }),
+    [runAction]
   );
 
-  const updateTransaction = useCallback(async (tx: FinancialTransaction) => {
-    const next = await oficinaService.updateTransaction(tx);
-    setState(next);
-  }, []);
+  const updateTransaction = useCallback(
+    (tx: FinancialTransaction) =>
+      runAction(async () => {
+        const next = await oficinaService.updateTransaction(tx);
+        setState(next);
+      }),
+    [runAction]
+  );
 
   const settleTransaction = useCallback(
-    async (txId: string, options?: CashierSettlementOptions) => {
-      const next = await oficinaService.settleTransaction(txId, options);
-      setState(next);
-    },
-    []
+    (txId: string, options?: CashierSettlementOptions) =>
+      runAction(async () => {
+        const next = await oficinaService.settleTransaction(txId, options);
+        setState(next);
+      }),
+    [runAction]
   );
 
-  const reverseTransaction = useCallback(async (txId: string) => {
-    const next = await oficinaService.reverseTransaction(txId);
-    setState(next);
-  }, []);
+  const reverseTransaction = useCallback(
+    (txId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.reverseTransaction(txId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const deleteTransaction = useCallback(async (txId: string) => {
-    const next = await oficinaService.deleteTransaction(txId);
-    setState(next);
-  }, []);
+  const deleteTransaction = useCallback(
+    (txId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.deleteTransaction(txId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
   const upsertPurchase = useCallback(
-    async (payload: Omit<PurchaseRecord, 'id' | 'transactionId'> & { id?: string }) => {
-      const next = await oficinaService.upsertPurchase(payload);
-      setState(next);
-    },
-    []
+    (payload: Omit<PurchaseRecord, 'id' | 'transactionId'> & { id?: string }) =>
+      runAction(async () => {
+        const next = await oficinaService.upsertPurchase(payload);
+        setState(next);
+      }),
+    [runAction]
   );
 
-  const deletePurchase = useCallback(async (purchaseId: string) => {
-    const next = await oficinaService.deletePurchase(purchaseId);
-    setState(next);
-  }, []);
+  const deletePurchase = useCallback(
+    (purchaseId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.deletePurchase(purchaseId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
   const upsertPaymentMethod = useCallback(
-    async (pm: Omit<PaymentMethod, 'id'> & { id?: string }) => {
-      const next = await oficinaService.upsertPaymentMethod(pm);
-      setState(next);
-    },
-    []
+    (pm: Omit<PaymentMethod, 'id'> & { id?: string }) =>
+      runAction(async () => {
+        const next = await oficinaService.upsertPaymentMethod(pm);
+        setState(next);
+      }),
+    [runAction]
   );
 
-  const togglePaymentMethodActive = useCallback(async (pmId: string) => {
-    const next = await oficinaService.togglePaymentMethodActive(pmId);
-    setState(next);
-  }, []);
+  const togglePaymentMethodActive = useCallback(
+    (pmId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.togglePaymentMethodActive(pmId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const deletePaymentMethod = useCallback(async (pmId: string) => {
-    const next = await oficinaService.deletePaymentMethod(pmId);
-    setState(next);
-  }, []);
+  const deletePaymentMethod = useCallback(
+    (pmId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.deletePaymentMethod(pmId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
   const upsertRecurringExpense = useCallback(
-    async (rule: Omit<RecurringExpenseRule, 'id'> & { id?: string }) => {
-      const next = await oficinaService.upsertRecurringExpense(rule);
-      setState(next);
-    },
-    []
+    (rule: Omit<RecurringExpenseRule, 'id'> & { id?: string }) =>
+      runAction(async () => {
+        const next = await oficinaService.upsertRecurringExpense(rule);
+        setState(next);
+      }),
+    [runAction]
   );
 
-  const toggleRecurringExpenseStatus = useCallback(async (ruleId: string) => {
-    const next = await oficinaService.toggleRecurringExpenseStatus(ruleId);
-    setState(next);
-  }, []);
+  const toggleRecurringExpenseStatus = useCallback(
+    (ruleId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.toggleRecurringExpenseStatus(ruleId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const deleteRecurringExpense = useCallback(async (ruleId: string) => {
-    const next = await oficinaService.deleteRecurringExpense(ruleId);
-    setState(next);
-  }, []);
+  const deleteRecurringExpense = useCallback(
+    (ruleId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.deleteRecurringExpense(ruleId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
-  const generateMonthlyRecurringTransactions = useCallback(async (targetMonthYM?: string) => {
-    const res = await oficinaService.generateMonthlyRecurringTransactions(targetMonthYM);
-    setState(res.state);
-    return res;
-  }, []);
+  const generateMonthlyRecurringTransactions = useCallback(
+    (targetMonthYM?: string) =>
+      runAction(async () => {
+        const res = await oficinaService.generateMonthlyRecurringTransactions(targetMonthYM);
+        setState(res.state);
+        return res;
+      }),
+    [runAction]
+  );
 
   const upsertEmployee = useCallback(
-    async (
+    (
       payload: Omit<Employee, 'id' | 'permissoes' | 'criadoEm'> & {
         id?: string;
         permissoes?: UserPermissions;
         criadoEm?: string;
       }
-    ): Promise<Employee> => {
-      const { state: next, saved } = await oficinaService.upsertEmployee(payload);
-      setState(next);
-      return saved;
-    },
-    []
+    ): Promise<Employee> =>
+      runAction(async () => {
+        const { state: next, saved } = await oficinaService.upsertEmployee(payload);
+        setState(next);
+        return saved;
+      }),
+    [runAction]
   );
 
   const updateEmployeePermissions = useCallback(
-    async (employeeId: string, permissoes: UserPermissions) => {
-      const next = await oficinaService.updateEmployeePermissions(employeeId, permissoes);
-      setState(next);
-    },
-    []
+    (employeeId: string, permissoes: UserPermissions) =>
+      runAction(async () => {
+        const next = await oficinaService.updateEmployeePermissions(employeeId, permissoes);
+        setState(next);
+      }),
+    [runAction]
   );
 
-  const deleteEmployee = useCallback(async (employeeId: string) => {
-    const next = await oficinaService.deleteEmployee(employeeId);
-    setState(next);
-  }, []);
+  const deleteEmployee = useCallback(
+    (employeeId: string) =>
+      runAction(async () => {
+        const next = await oficinaService.deleteEmployee(employeeId);
+        setState(next);
+      }),
+    [runAction]
+  );
 
   return {
     state,
+    loading,
+    error,
+    clearError,
+    reloadState,
     toggleWorkshopOpen,
     updateSettings,
     updateHighlights,
