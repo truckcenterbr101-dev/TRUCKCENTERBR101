@@ -1,0 +1,593 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoCenter Pro — Editar OS #0142</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="fb01ca02f42785c0===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#4D5B94',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE1FF',
+        'light-on-secondary-container': '#1D2C63',
+        'light-tertiary': '#7F2500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F9FF',
+        'light-on-background': '#161C23',
+        'light-surface': '#F7F9FF',
+        'light-surface-dim': '#D5DAE4',
+        'light-surface-bright': '#F7F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EEF4FE',
+        'light-surface-container': '#E9EEF8',
+        'light-surface-container-high': '#E3E8F2',
+        'light-surface-container-highest': '#DDE3EC',
+        'light-on-surface': '#161C23',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#1E242B',
+        'light-inverse-on-surface': '#F7F9FF',
+        'light-inverse-primary': '#B7C4FF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Mulish"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-md-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['18px', { lineHeight: '24px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Mulish:wght@600;700;800&amp;family=Spline+Sans+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface">
+
+    <!-- Cabeçalho Contextual em Cinza Chumbo Escuro -->
+    <header class="bg-light-inverse-surface text-light-inverse-on-surface px-page-margin md:px-gutter-xl py-gutter-lg border-b border-light-outline-variant/20 sticky top-0 z-20">
+      <div class="max-w-5xl mx-auto flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <a href="#voltar" aria-label="Voltar ao Pátio" class="w-[44px] h-[44px] rounded-md bg-light-inverse-on-surface/10 text-light-inverse-on-surface flex items-center justify-center hover:bg-light-inverse-on-surface/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-inverse-primary shrink-0 transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+          </a>
+          <div class="flex flex-col min-w-0">
+            <div class="flex items-center gap-gutter-sm flex-wrap">
+              <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-inverse-on-surface">Ordem de Serviço #0142</h1>
+              <span id="header-status-badge" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md">
+                <span data-design-text-token="label-md">Em Execução</span>
+              </span>
+            </div>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-inverse-primary">AutoCenter Pro • Controle de Pátio</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 w-full max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl pb-[152px] md:pb-gutter-xl flex flex-col gap-gutter-xl">
+
+      <!-- Feedback de Ação -->
+      <div id="os-feedback" hidden role="status" class="rounded-lg bg-success-container text-on-success-container p-gutter-lg border border-success/20 flex items-center gap-gutter-md">
+        <span class="material-symbols-outlined text-[22px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <p id="os-feedback-text" data-design-text-token="body-md" class="font-body text-body-md">Alterações salvas com sucesso.</p>
+      </div>
+
+      <!-- 1. Dados do Veículo e Cliente -->
+      <section aria-labelledby="sec-dados-titulo" class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+        <header class="flex items-center gap-gutter-sm pb-gutter-md border-b border-light-outline-variant">
+          <span class="material-symbols-outlined text-[22px] text-light-primary" aria-hidden="true">directions_car</span>
+          <h2 id="sec-dados-titulo" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Dados do Veículo e Cliente</h2>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+          <!-- Placa -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Placa (Mercosul)</span>
+            <input id="field-placa" type="text" value="BRA-2E19" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-mono text-mono-md uppercase focus:border-light-primary-container focus:ring-2 focus:ring-light-primary-container/20 focus:outline-none">
+          </label>
+
+          <!-- Modelo -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Modelo</span>
+            <input id="field-modelo" type="text" value="Toyota Corolla XEi" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary-container focus:ring-2 focus:ring-light-primary-container/20 focus:outline-none">
+          </label>
+
+          <!-- Ano -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Ano</span>
+            <input id="field-ano" type="text" inputmode="numeric" value="2022" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-mono text-mono-md tabular-nums focus:border-light-primary-container focus:ring-2 focus:ring-light-primary-container/20 focus:outline-none">
+          </label>
+
+          <!-- KM de Entrada -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">KM de entrada</span>
+            <input id="field-km" type="text" inputmode="numeric" value="42.850" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-mono text-mono-md tabular-nums focus:border-light-primary-container focus:ring-2 focus:ring-light-primary-container/20 focus:outline-none">
+          </label>
+
+          <!-- Nome do Cliente -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Nome do Cliente</span>
+            <input id="field-cliente" type="text" value="Rafael Mendes" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary-container focus:ring-2 focus:ring-light-primary-container/20 focus:outline-none">
+          </label>
+
+          <!-- WhatsApp -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">WhatsApp</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined text-[20px] text-light-on-surface-variant absolute left-gutter-md pointer-events-none">call</span>
+              <input id="field-whatsapp" type="tel" inputmode="numeric" value="(11) 98765-4321" class="w-full min-h-[44px] pl-10 pr-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary-container focus:ring-2 focus:ring-light-primary-container/20 focus:outline-none">
+            </div>
+          </label>
+
+          <!-- Data de Entrada -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Data de Entrada</span>
+            <input id="field-entrada" type="date" value="2026-12-14" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary-container focus:ring-2 focus:ring-light-primary-container/20 focus:outline-none">
+          </label>
+
+          <!-- Previsão de Entrega -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Previsão de Entrega</span>
+            <input id="field-previsao" type="date" value="2026-12-15" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary-container focus:ring-2 focus:ring-light-primary-container/20 focus:outline-none">
+          </label>
+
+          <!-- Status da OS -->
+          <label class="flex flex-col gap-gutter-xs md:col-span-2">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Status da OS</span>
+            <select id="field-status" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary-container focus:ring-2 focus:ring-light-primary-container/20 focus:outline-none">
+              <option value="Aguardando Avaliação">Aguardando Avaliação</option>
+              <option value="Orçamento Pendente">Orçamento Pendente</option>
+              <option value="Em Execução" selected>Em Execução</option>
+              <option value="Aguardando Peça">Aguardando Peça</option>
+              <option value="Pronto">Pronto</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <!-- 2. Itens do Orçamento -->
+      <section aria-labelledby="sec-orcamento-titulo" class="flex flex-col gap-gutter-xl">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[22px] text-light-primary" aria-hidden="true">receipt_long</span>
+          <h2 id="sec-orcamento-titulo" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Itens do Orçamento</h2>
+        </div>
+
+        <!-- Seção: Peças / Materiais -->
+        <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+          <header class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">inventory_2</span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Peças / Materiais</h3>
+            </div>
+            <button type="button" data-add-item="pecas" class="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-low text-light-primary border border-light-primary-container/30 font-label text-label-md hover:bg-light-secondary-container/60 transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-md">Adicionar Item</span>
+            </button>
+          </header>
+
+          <!-- Tabela Desktop: Peças -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+                  <th class="py-gutter-sm pr-gutter-md font-label text-label-md"><span data-design-text-token="label-md">Descrição</span></th>
+                  <th class="py-gutter-sm px-gutter-md font-label text-label-md w-24"><span data-design-text-token="label-md">Qtd</span></th>
+                  <th class="py-gutter-sm px-gutter-md font-label text-label-md w-40"><span data-design-text-token="label-md">Valor Unitário</span></th>
+                  <th class="py-gutter-sm pl-gutter-md font-label text-label-md text-right w-36"><span data-design-text-token="label-md">Subtotal</span></th>
+                </tr>
+              </thead>
+              <tbody id="pecas-table-body" class="divide-y divide-light-outline-variant">
+                <!-- Preenchido via script -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Cards Mobile: Peças -->
+          <div id="pecas-mobile-list" class="md:hidden flex flex-col gap-gutter-md">
+            <!-- Preenchido via script -->
+          </div>
+        </article>
+
+        <!-- Seção: Mão de Obra -->
+        <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+          <header class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">engineering</span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Mão de Obra</h3>
+            </div>
+            <button type="button" data-add-item="mao" class="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-low text-light-primary border border-light-primary-container/30 font-label text-label-md hover:bg-light-secondary-container/60 transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-md">Adicionar Item</span>
+            </button>
+          </header>
+
+          <!-- Tabela Desktop: Mão de Obra -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-outline-variant text-light-on-surface-variant">
+                  <th class="py-gutter-sm pr-gutter-md font-label text-label-md"><span data-design-text-token="label-md">Descrição</span></th>
+                  <th class="py-gutter-sm px-gutter-md font-label text-label-md w-24"><span data-design-text-token="label-md">Qtd</span></th>
+                  <th class="py-gutter-sm px-gutter-md font-label text-label-md w-40"><span data-design-text-token="label-md">Valor Unitário</span></th>
+                  <th class="py-gutter-sm pl-gutter-md font-label text-label-md text-right w-36"><span data-design-text-token="label-md">Subtotal</span></th>
+                </tr>
+              </thead>
+              <tbody id="mao-table-body" class="divide-y divide-light-outline-variant">
+                <!-- Preenchido via script -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Cards Mobile: Mão de Obra -->
+          <div id="mao-mobile-list" class="md:hidden flex flex-col gap-gutter-md">
+            <!-- Preenchido via script -->
+          </div>
+        </article>
+
+        <!-- Resumo Automático -->
+        <article class="rounded-lg bg-light-surface-container border border-light-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-md">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Total de Peças</span>
+            <span id="summary-pecas" data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface tabular-nums">R$ 830,00</span>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-md">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Total de Mão de Obra</span>
+            <span id="summary-mao" data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface tabular-nums">R$ 450,00</span>
+          </div>
+          <div class="pt-gutter-md border-t border-light-outline-variant flex items-center justify-between gap-gutter-md">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Valor Total Geral</span>
+            <span id="summary-total" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary tabular-nums">R$ 1.280,00</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3. Rodapé de Ações (Alinhado à direita no PC / Fixo no Celular) -->
+      <footer class="fixed bottom-0 inset-x-0 z-30 md:static bg-light-surface-container-lowest md:bg-transparent border-t border-light-outline-variant md:border-t-0 p-gutter-md md:p-0 shadow-lg md:shadow-none">
+        <div class="max-w-5xl mx-auto grid grid-cols-2 md:flex md:items-center md:justify-end gap-gutter-sm md:gap-gutter-md">
+          <button id="btn-imprimir" type="button" class="col-span-2 md:col-span-1 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] md:min-h-[48px] px-gutter-lg py-gutter-sm rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">print</span>
+            <span data-design-text-token="label-md">Imprimir / Comprovante PDF</span>
+          </button>
+
+          <button id="btn-caixa" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] md:min-h-[48px] px-gutter-lg py-gutter-sm rounded-md bg-success text-on-success font-label text-label-md hover:opacity-95 transition-opacity duration-state-change ease-state-change shadow-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>
+            <span data-design-text-token="label-md">Lançar no Caixa</span>
+          </button>
+
+          <button id="btn-salvar" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] md:min-h-[48px] px-gutter-xl py-gutter-sm rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-md hover:bg-light-primary transition-colors duration-state-change ease-state-change shadow-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">save</span>
+            <span data-design-text-token="label-md">Salvar Alterações</span>
+          </button>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Modal de Pré-visualização estilo Recibo A4 -->
+    <div id="receipt-modal" hidden role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title" class="fixed inset-0 z-50 bg-light-inverse-surface/70 p-gutter-md md:p-gutter-xl overflow-y-auto flex items-start justify-center">
+      <div class="w-full max-w-2xl rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant shadow-xl p-gutter-xl flex flex-col gap-gutter-xl my-auto">
+        <div class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant">
+          <h2 id="receipt-modal-title" data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Pré-visualização do Comprovante (A4)</h2>
+          <button id="btn-fechar-recibo" type="button" aria-label="Fechar pré-visualização" class="w-[44px] h-[44px] rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant flex items-center justify-center hover:bg-light-surface-container">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Folha A4 Simulada -->
+        <div class="rounded-md border border-light-outline-variant p-gutter-xl bg-light-surface-container-lowest flex flex-col gap-gutter-lg">
+          <!-- Cabeçalho da Oficina -->
+          <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant">
+            <div class="flex flex-col gap-gutter-xs">
+              <strong data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">AutoCenter Pro</strong>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Av. Paulista, 1420 — Bela Vista, São Paulo - SP</span>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">CNPJ: 24.819.302/0001-45 • (11) 3245-8800</span>
+            </div>
+            <div class="flex flex-col sm:items-end gap-gutter-xs">
+              <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-primary tabular-nums">OS #0142</span>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Emissão: 14/12/2026</span>
+            </div>
+          </header>
+
+          <!-- Dados do Carro e Cliente -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md p-gutter-md rounded bg-light-surface-container-low">
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Veículo</span>
+              <span id="recibo-veiculo" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Toyota Corolla XEi 2022 • BRA-2E19 • 42.850 km</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Cliente</span>
+              <span id="recibo-cliente" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Rafael Mendes • (11) 98765-4321</span>
+            </div>
+          </div>
+
+          <!-- Itens Discriminados -->
+          <div class="flex flex-col gap-gutter-sm">
+            <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Itens e Serviços Discriminados</h3>
+            <ul id="recibo-itens" class="divide-y divide-light-outline-variant border-y border-light-outline-variant">
+              <!-- Preenchido via script -->
+            </ul>
+            <div class="flex items-center justify-between pt-gutter-sm">
+              <strong data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Valor Total Geral</strong>
+              <strong id="recibo-total" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary tabular-nums">R$ 1.280,00</strong>
+            </div>
+          </div>
+
+          <!-- Garantia de 90 dias -->
+          <div class="rounded bg-light-surface-container p-gutter-md flex flex-col gap-gutter-xs">
+            <strong data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Termo de Garantia — 90 Dias</strong>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              As peças substituídas e os serviços executados nesta Ordem de Serviço possuem garantia legal de 90 (noventa) dias a partir da data de entrega do veículo, cobrindo defeitos de fabricação ou execução técnica.
+            </p>
+          </div>
+
+          <!-- Assinaturas -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-xl pt-gutter-xl">
+            <div class="flex flex-col items-center gap-gutter-xs pt-gutter-lg border-t border-light-outline-variant">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Assinatura do Cliente</span>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-xs pt-gutter-lg border-t border-light-outline-variant">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Responsável Técnico — AutoCenter Pro</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-md">
+          <button id="btn-fechar-recibo-footer" type="button" class="min-h-[44px] px-gutter-xl py-gutter-sm rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-lg hover:bg-light-primary">
+            <span data-design-text-token="label-lg">Fechar Pré-visualização</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const state = {
+        pecas: [
+          { desc: 'Jogo de Pastilhas de Freio Dianteiras', qtd: 1, unit: 480 },
+          { desc: 'Fluido de Freio DOT 4 (500ml)', qtd: 2, unit: 95 },
+          { desc: 'Sensor de Desgaste OEM', qtd: 1, unit: 160 }
+        ],
+        mao: [
+          { desc: 'Substituição de pastilhas e sangria do sistema', qtd: 1, unit: 320 },
+          { desc: 'Limpeza de pinças e calibração de freio', qtd: 1, unit: 130 }
+        ]
+      };
+
+      function formatBRL(val) {
+        return 'R$ ' + Number(val || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      }
+
+      function renderSection(key) {
+        const items = state[key];
+        const tbody = document.getElementById(key + '-table-body');
+        const mobileList = document.getElementById(key + '-mobile-list');
+
+        tbody.innerHTML = '';
+        mobileList.innerHTML = '';
+
+        items.forEach(function (item, idx) {
+          const subtotal = item.qtd * item.unit;
+
+          // Desktop Row
+          const tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td class="py-gutter-sm pr-gutter-md">' +
+              '<input type="text" data-key="' + key + '" data-idx="' + idx + '" data-field="desc" value="' + item.desc + '" class="w-full min-h-[44px] px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-md text-light-on-surface focus:border-light-primary-container focus:outline-none">' +
+            '</td>' +
+            '<td class="py-gutter-sm px-gutter-md">' +
+              '<input type="number" min="1" data-key="' + key + '" data-idx="' + idx + '" data-field="qtd" value="' + item.qtd + '" class="w-full min-h-[44px] px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-md tabular-nums text-light-on-surface focus:border-light-primary-container focus:outline-none">' +
+            '</td>' +
+            '<td class="py-gutter-sm px-gutter-md">' +
+              '<input type="number" min="0" step="10" data-key="' + key + '" data-idx="' + idx + '" data-field="unit" value="' + item.unit + '" class="w-full min-h-[44px] px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-md tabular-nums text-light-on-surface focus:border-light-primary-container focus:outline-none">' +
+            '</td>' +
+            '<td class="py-gutter-sm pl-gutter-md text-right">' +
+              '<span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface tabular-nums">' + formatBRL(subtotal) + '</span>' +
+            '</td>';
+          tbody.appendChild(tr);
+
+          // Mobile Card
+          const card = document.createElement('div');
+          card.className = 'rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-sm';
+          card.innerHTML =
+            '<label class="flex flex-col gap-gutter-xs">' +
+              '<span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Descrição</span>' +
+              '<input type="text" data-key="' + key + '" data-idx="' + idx + '" data-field="desc" value="' + item.desc + '" class="w-full min-h-[44px] px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-md text-light-on-surface">' +
+            '</label>' +
+            '<div class="grid grid-cols-2 gap-gutter-sm">' +
+              '<label class="flex flex-col gap-gutter-xs">' +
+                '<span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Qtd</span>' +
+                '<input type="number" min="1" data-key="' + key + '" data-idx="' + idx + '" data-field="qtd" value="' + item.qtd + '" class="w-full min-h-[44px] px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-md tabular-nums text-light-on-surface">' +
+              '</label>' +
+              '<label class="flex flex-col gap-gutter-xs">' +
+                '<span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Unitário (R$)</span>' +
+                '<input type="number" min="0" step="10" data-key="' + key + '" data-idx="' + idx + '" data-field="unit" value="' + item.unit + '" class="w-full min-h-[44px] px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-md tabular-nums text-light-on-surface">' +
+              '</label>' +
+            '</div>' +
+            '<div class="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant">' +
+              '<span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Subtotal</span>' +
+              '<span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface tabular-nums">' + formatBRL(subtotal) + '</span>' +
+            '</div>';
+          mobileList.appendChild(card);
+        });
+      }
+
+      function updateTotals() {
+        const totalPecas = state.pecas.reduce(function (acc, i) { return acc + (i.qtd * i.unit); }, 0);
+        const totalMao = state.mao.reduce(function (acc, i) { return acc + (i.qtd * i.unit); }, 0);
+        const totalGeral = totalPecas + totalMao;
+
+        document.getElementById('summary-pecas').textContent = formatBRL(totalPecas);
+        document.getElementById('summary-mao').textContent = formatBRL(totalMao);
+        document.getElementById('summary-total').textContent = formatBRL(totalGeral);
+        document.getElementById('recibo-total').textContent = formatBRL(totalGeral);
+      }
+
+      function renderAll() {
+        renderSection('pecas');
+        renderSection('mao');
+        updateTotals();
+      }
+
+      document.addEventListener('change', function (e) {
+        const target = e.target;
+        if (target && target.dataset && target.dataset.key) {
+          const key = target.dataset.key;
+          const idx = Number(target.dataset.idx);
+          const field = target.dataset.field;
+          if (field === 'desc') {
+            state[key][idx].desc = target.value;
+          } else {
+            state[key][idx][field] = Math.max(0, Number(target.value) || 0);
+          }
+          renderAll();
+        }
+      });
+
+      document.querySelectorAll('[data-add-item]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const key = btn.getAttribute('data-add-item');
+          state[key].push({
+            desc: key === 'pecas' ? 'Novo item de peça' : 'Novo serviço de mão de obra',
+            qtd: 1,
+            unit: 100
+          });
+          renderAll();
+        });
+      });
+
+      const statusSelect = document.getElementById('field-status');
+      const statusBadge = document.getElementById('header-status-badge');
+      statusSelect.addEventListener('change', function () {
+        statusBadge.querySelector('span').textContent = statusSelect.value;
+      });
+
+      const feedbackBox = document.getElementById('os-feedback');
+      const feedbackText = document.getElementById('os-feedback-text');
+      document.getElementById('btn-salvar').addEventListener('click', function () {
+        feedbackText.textContent = 'Alterações da OS #0142 salvas com sucesso.';
+        feedbackBox.hidden = false;
+      });
+      document.getElementById('btn-caixa').addEventListener('click', function () {
+        feedbackText.textContent = 'OS #0142 lançada no Financeiro / Caixa.';
+        feedbackBox.hidden = false;
+      });
+
+      const modal = document.getElementById('receipt-modal');
+      function openReceipt() {
+        const placa = document.getElementById('field-placa').value;
+        const modelo = document.getElementById('field-modelo').value;
+        const ano = document.getElementById('field-ano').value;
+        const km = document.getElementById('field-km').value;
+        const cliente = document.getElementById('field-cliente').value;
+        const whatsapp = document.getElementById('field-whatsapp').value;
+
+        document.getElementById('recibo-veiculo').textContent = modelo + ' ' + ano + ' • ' + placa + ' • ' + km + ' km';
+        document.getElementById('recibo-cliente').textContent = cliente + ' • ' + whatsapp;
+
+        const list = document.getElementById('recibo-itens');
+        list.innerHTML = '';
+        state.pecas.concat(state.mao).forEach(function (item) {
+          const li = document.createElement('li');
+          li.className = 'py-gutter-xs flex items-center justify-between gap-gutter-md';
+          li.innerHTML =
+            '<span class="font-body text-body-md text-light-on-surface">' + item.qtd + 'x ' + item.desc + '</span>' +
+            '<span class="font-mono text-mono-md text-light-on-surface tabular-nums shrink-0">' + formatBRL(item.qtd * item.unit) + '</span>';
+          list.appendChild(li);
+        });
+
+        modal.hidden = false;
+      }
+
+      document.getElementById('btn-imprimir').addEventListener('click', openReceipt);
+      document.getElementById('btn-fechar-recibo').addEventListener('click', function () { modal.hidden = true; });
+      document.getElementById('btn-fechar-recibo-footer').addEventListener('click', function () { modal.hidden = true; });
+
+      renderAll();
+    })();
+  </script>
+
+
+</body></html>

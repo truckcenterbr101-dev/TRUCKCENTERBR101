@@ -1,0 +1,6 @@
+{
+  "name": "TRUCK CENTER BR101",
+  "description": "Sistema completo de gestão para oficina mecânica: portal do cliente, controle de pátio (OS), agenda & encaixes, cadastros e controle financeiro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

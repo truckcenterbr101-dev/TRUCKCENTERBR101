@@ -1,0 +1,613 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoCenter Pro — Painel Administrativo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="fb01ca02f42785c0===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#4D5B94',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE1FF',
+        'light-on-secondary-container': '#1D2C63',
+        'light-tertiary': '#7F2500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F9FF',
+        'light-on-background': '#161C23',
+        'light-surface': '#F7F9FF',
+        'light-surface-dim': '#D5DAE4',
+        'light-surface-bright': '#F7F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EEF4FE',
+        'light-surface-container': '#E9EEF8',
+        'light-surface-container-high': '#E3E8F2',
+        'light-surface-container-highest': '#DDE3EC',
+        'light-on-surface': '#161C23',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#1E242B',
+        'light-inverse-on-surface': '#F7F9FF',
+        'light-inverse-primary': '#B7C4FF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Mulish"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-md-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['18px', { lineHeight: '24px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Mulish:wght@600;700;800&amp;family=Spline+Sans+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col lg:flex-row bg-light-surface">
+
+    <!-- Menu Lateral Fixo (Desktop PC) -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-[240px] lg:shrink-0 bg-light-inverse-surface text-light-inverse-on-surface border-r border-light-outline-variant/20">
+      <div class="p-gutter-xl border-b border-light-inverse-on-surface/10 flex items-center gap-gutter-md">
+        <div class="w-[40px] h-[40px] rounded-md bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">build</span>
+        </div>
+        <div class="flex flex-col">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-inverse-on-surface">AutoCenter Pro</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-inverse-primary">Painel Oficina</span>
+        </div>
+      </div>
+
+      <nav aria-label="Menu principal" class="flex-1 p-gutter-md flex flex-col gap-gutter-xs">
+        <a href="#patio" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-lg">
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">garage</span>
+          <span data-design-text-token="label-lg">Pátio (OS)</span>
+        </a>
+        <a href="#agenda" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-inverse-on-surface/80 hover:bg-light-inverse-on-surface/10 hover:text-light-inverse-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">calendar_month</span>
+          <span data-design-text-token="label-lg">Agenda &amp; Encaixes</span>
+        </a>
+        <a href="#clientes" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-inverse-on-surface/80 hover:bg-light-inverse-on-surface/10 hover:text-light-inverse-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">directions_car</span>
+          <span data-design-text-token="label-lg">Clientes &amp; Veículos</span>
+        </a>
+        <a href="#financeiro" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-inverse-on-surface/80 hover:bg-light-inverse-on-surface/10 hover:text-light-inverse-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">payments</span>
+          <span data-design-text-token="label-lg">Financeiro</span>
+        </a>
+        <a href="#backup" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-inverse-on-surface/80 hover:bg-light-inverse-on-surface/10 hover:text-light-inverse-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">cloud_download</span>
+          <span data-design-text-token="label-lg">Backup CSV</span>
+        </a>
+      </nav>
+
+      <div class="p-gutter-lg border-t border-light-inverse-on-surface/10 flex items-center gap-gutter-sm">
+        <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container">
+          <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Oficina Aberta</span>
+        </span>
+      </div>
+    </aside>
+
+    <!-- Cabeçalho Mobile -->
+    <header class="lg:hidden bg-light-inverse-surface text-light-inverse-on-surface px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md sticky top-0 z-20 border-b border-light-outline-variant/20">
+      <div class="flex items-center gap-gutter-md">
+        <div class="w-[40px] h-[40px] rounded-md bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">build</span>
+        </div>
+        <div class="flex flex-col">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-inverse-on-surface">AutoCenter Pro</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-inverse-primary">Painel do Pátio</span>
+        </div>
+      </div>
+
+      <button id="mobile-menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobile-drawer" class="w-[44px] h-[44px] rounded-md bg-light-inverse-on-surface/10 text-light-inverse-on-surface flex items-center justify-center hover:bg-light-inverse-on-surface/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-inverse-primary">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">menu</span>
+      </button>
+    </header>
+
+    <!-- Menu Gaveta Mobile (Hambúrguer) -->
+    <nav id="mobile-drawer" hidden aria-label="Menu mobile" class="lg:hidden bg-light-inverse-surface text-light-inverse-on-surface px-page-margin pb-gutter-lg border-b border-light-outline-variant/20 flex flex-col gap-gutter-xs">
+      <a href="#patio" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-lg">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">garage</span>
+        <span data-design-text-token="label-lg">Pátio (OS)</span>
+      </a>
+      <a href="#agenda" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-inverse-on-surface/85 hover:bg-light-inverse-on-surface/10 font-label text-label-lg">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_month</span>
+        <span data-design-text-token="label-lg">Agenda &amp; Encaixes</span>
+      </a>
+      <a href="#clientes" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-inverse-on-surface/85 hover:bg-light-inverse-on-surface/10 font-label text-label-lg">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">directions_car</span>
+        <span data-design-text-token="label-lg">Clientes &amp; Veículos</span>
+      </a>
+      <a href="#financeiro" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-inverse-on-surface/85 hover:bg-light-inverse-on-surface/10 font-label text-label-lg">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
+        <span data-design-text-token="label-lg">Financeiro</span>
+      </a>
+      <a href="#backup" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md py-gutter-sm rounded-md text-light-inverse-on-surface/85 hover:bg-light-inverse-on-surface/10 font-label text-label-lg">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">cloud_download</span>
+        <span data-design-text-token="label-lg">Backup CSV</span>
+      </a>
+    </nav>
+
+    <!-- Área Principal -->
+    <main class="flex-1 min-w-0 px-page-margin lg:px-gutter-xl py-gutter-lg lg:py-gutter-xl pb-[88px] lg:pb-gutter-xl flex flex-col gap-gutter-xl">
+
+      <!-- 4 Cards de Resumo Rápido (4 colunas PC, 2x2 Celular) -->
+      <section aria-label="Resumo do pátio" class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md lg:gap-gutter-lg">
+        <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Carros no Pátio</span>
+            <span class="material-symbols-outlined text-[20px] text-light-primary shrink-0" aria-hidden="true">directions_car</span>
+          </div>
+          <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">8</span>
+        </article>
+
+        <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Aguardando Aprovação</span>
+            <span class="material-symbols-outlined text-[20px] text-light-tertiary shrink-0" aria-hidden="true">pending_actions</span>
+          </div>
+          <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">2</span>
+        </article>
+
+        <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Prontos para Retirada</span>
+            <span class="material-symbols-outlined text-[20px] text-success shrink-0" aria-hidden="true">check_circle</span>
+          </div>
+          <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">3</span>
+        </article>
+
+        <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Faturamento Hoje</span>
+            <span class="material-symbols-outlined text-[20px] text-light-primary shrink-0" aria-hidden="true">payments</span>
+          </div>
+          <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface tabular-nums">R$ 1.450,00</span>
+        </article>
+      </section>
+
+      <!-- Barra de Ações: Botão Nova OS + Busca Rápida -->
+      <section aria-label="Ações e busca rápida" class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-xl py-gutter-md rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-lg hover:bg-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary-container focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change shadow-sm shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">Nova Ordem de Serviço / Encaixe</span>
+        </button>
+
+        <label class="relative flex items-center w-full lg:max-w-sm">
+          <span class="sr-only">Buscar por Placa ou Nome do Cliente</span>
+          <span aria-hidden="true" class="material-symbols-outlined text-[20px] text-light-on-surface-variant absolute left-gutter-md pointer-events-none">search</span>
+          <input id="patio-search" type="search" placeholder="Buscar por Placa ou Nome do Cliente..." class="w-full min-h-[48px] pl-10 pr-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary-container focus:ring-2 focus:ring-light-primary-container/20 focus:outline-none transition-colors duration-state-change ease-state-change">
+        </label>
+      </section>
+
+      <!-- Barra Horizontal de Abas / Filtros Rápidos por Etapa -->
+      <section aria-label="Filtros por etapa" class="flex flex-col gap-gutter-sm">
+        <div role="tablist" aria-label="Etapas do pátio" class="flex flex-wrap items-center gap-gutter-sm">
+          <button type="button" role="tab" aria-selected="true" data-stage-filter="all" class="stage-filter-btn shrink-0 min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-md shadow-sm transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-md">Todos (8)</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-stage-filter="avaliacao" class="stage-filter-btn shrink-0 min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:bg-light-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-md">Aguardando Avaliação (1)</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-stage-filter="orcamento" class="stage-filter-btn shrink-0 min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:bg-light-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-md">Orçamento Pendente (2)</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-stage-filter="execucao" class="stage-filter-btn shrink-0 min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:bg-light-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-md">Em Execução (1)</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-stage-filter="peca" class="stage-filter-btn shrink-0 min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:bg-light-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-md">Aguardando Peça (1)</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-stage-filter="pronto" class="stage-filter-btn shrink-0 min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:bg-light-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-md">Pronto (3)</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Controle do Pátio: Lista Vertical de Linhas Largas (Estilo Detalhes) -->
+      <section aria-label="Lista de ordens de serviço no pátio" class="flex flex-col gap-gutter-md">
+
+        <!-- Linha 1: Em Execução -->
+        <article data-os-row data-stage="execucao" data-search="BRA2E19 COROLLA RAFAEL MENDES" class="w-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-lg py-gutter-md shadow-sm hover:border-light-primary-container/50 transition-colors duration-state-change ease-state-change flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0 lg:w-[30%]">
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md px-gutter-md py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant tabular-nums shrink-0">BRA-2E19</span>
+            <div class="flex flex-col min-w-0">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Toyota Corolla XEi 2022</h3>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Rafael Mendes</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-gutter-sm lg:flex-1 min-w-0">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface flex-1">Troca de pastilhas e fluido de freio</p>
+            <span data-design-text-token="label-md" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md shrink-0 self-start sm:self-center">Em Execução</span>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-gutter-md shrink-0 pt-gutter-sm lg:pt-0 border-t lg:border-t-0 border-light-outline-variant">
+            <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-on-surface tabular-nums shrink-0">R$ 1.280,00</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-md hover:bg-light-primary transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                <span data-design-text-token="label-md">Editar OS</span>
+              </button>
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">print</span>
+                <span data-design-text-token="label-md">Imprimir Comprovante</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Linha 2: Orçamento Pendente -->
+        <article data-os-row data-stage="orcamento" data-search="FGH7J89 HB20S MARIANA COSTA" class="w-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-lg py-gutter-md shadow-sm hover:border-light-primary-container/50 transition-colors duration-state-change ease-state-change flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0 lg:w-[30%]">
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md px-gutter-md py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant tabular-nums shrink-0">FGH-7J89</span>
+            <div class="flex flex-col min-w-0">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Hyundai HB20S 2021</h3>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Mariana Costa</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-gutter-sm lg:flex-1 min-w-0">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface flex-1">Troca de correia dentada e bomba d&#39;água</p>
+            <span data-design-text-token="label-md" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-md shrink-0 self-start sm:self-center">Orçamento Pendente</span>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-gutter-md shrink-0 pt-gutter-sm lg:pt-0 border-t lg:border-t-0 border-light-outline-variant">
+            <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-on-surface tabular-nums shrink-0">R$ 890,00</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-md hover:bg-light-primary transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                <span data-design-text-token="label-md">Editar OS</span>
+              </button>
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">print</span>
+                <span data-design-text-token="label-md">Imprimir Comprovante</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Linha 3: Orçamento Pendente -->
+        <article data-os-row data-stage="orcamento" data-search="KLM3N12 COMPASS ROBERTO ALVES" class="w-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-lg py-gutter-md shadow-sm hover:border-light-primary-container/50 transition-colors duration-state-change ease-state-change flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0 lg:w-[30%]">
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md px-gutter-md py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant tabular-nums shrink-0">KLM-3N12</span>
+            <div class="flex flex-col min-w-0">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Jeep Compass 2020</h3>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Roberto Alves</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-gutter-sm lg:flex-1 min-w-0">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface flex-1">Revisão 60.000 km + troca de fluido câmbio</p>
+            <span data-design-text-token="label-md" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-md shrink-0 self-start sm:self-center">Orçamento Pendente</span>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-gutter-md shrink-0 pt-gutter-sm lg:pt-0 border-t lg:border-t-0 border-light-outline-variant">
+            <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-on-surface tabular-nums shrink-0">R$ 2.150,00</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-md hover:bg-light-primary transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                <span data-design-text-token="label-md">Editar OS</span>
+              </button>
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">print</span>
+                <span data-design-text-token="label-md">Imprimir Comprovante</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Linha 4: Aguardando Avaliação -->
+        <article data-os-row data-stage="avaliacao" data-search="QWE4R56 ONIX TURBO LUCAS FERREIRA" class="w-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-lg py-gutter-md shadow-sm hover:border-light-primary-container/50 transition-colors duration-state-change ease-state-change flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0 lg:w-[30%]">
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md px-gutter-md py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant tabular-nums shrink-0">QWE-4R56</span>
+            <div class="flex flex-col min-w-0">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Chevrolet Onix Turbo 2023</h3>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Lucas Ferreira</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-gutter-sm lg:flex-1 min-w-0">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface flex-1">Diagnóstico de ruído na suspensão dianteira</p>
+            <span data-design-text-token="label-md" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-highest text-light-on-surface font-label text-label-md shrink-0 self-start sm:self-center">Aguardando Avaliação</span>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-gutter-md shrink-0 pt-gutter-sm lg:pt-0 border-t lg:border-t-0 border-light-outline-variant">
+            <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-on-surface tabular-nums shrink-0">R$ 180,00</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-md hover:bg-light-primary transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                <span data-design-text-token="label-md">Editar OS</span>
+              </button>
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">print</span>
+                <span data-design-text-token="label-md">Imprimir Comprovante</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Linha 5: Aguardando Peça -->
+        <article data-os-row data-stage="peca" data-search="PQR9S45 CIVIC CARLA NUNES" class="w-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-lg py-gutter-md shadow-sm hover:border-light-primary-container/50 transition-colors duration-state-change ease-state-change flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0 lg:w-[30%]">
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md px-gutter-md py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant tabular-nums shrink-0">PQR-9S45</span>
+            <div class="flex flex-col min-w-0">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Honda Civic EXL 2019</h3>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Carla Nunes</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-gutter-sm lg:flex-1 min-w-0">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface flex-1">Substituição de amortecedores dianteiros</p>
+            <span data-design-text-token="label-md" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-md shrink-0 self-start sm:self-center">Aguardando Peça</span>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-gutter-md shrink-0 pt-gutter-sm lg:pt-0 border-t lg:border-t-0 border-light-outline-variant">
+            <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-on-surface tabular-nums shrink-0">R$ 1.640,00</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-md hover:bg-light-primary transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                <span data-design-text-token="label-md">Editar OS</span>
+              </button>
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">print</span>
+                <span data-design-text-token="label-md">Imprimir Comprovante</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Linha 6: Pronto -->
+        <article data-os-row data-stage="pronto" data-search="TUV6W78 T-CROSS EDUARDO LIMA" class="w-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-lg py-gutter-md shadow-sm hover:border-light-primary-container/50 transition-colors duration-state-change ease-state-change flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0 lg:w-[30%]">
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md px-gutter-md py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant tabular-nums shrink-0">TUV-6W78</span>
+            <div class="flex flex-col min-w-0">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">VW T-Cross Highline 2022</h3>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Eduardo Lima</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-gutter-sm lg:flex-1 min-w-0">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface flex-1">Troca de óleo sintético 5W30 e filtros</p>
+            <span data-design-text-token="label-md" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0 self-start sm:self-center">Pronto</span>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-gutter-md shrink-0 pt-gutter-sm lg:pt-0 border-t lg:border-t-0 border-light-outline-variant">
+            <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-on-surface tabular-nums shrink-0">R$ 540,00</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-md hover:bg-light-primary transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                <span data-design-text-token="label-md">Editar OS</span>
+              </button>
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">print</span>
+                <span data-design-text-token="label-md">Imprimir Comprovante</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Linha 7: Pronto -->
+        <article data-os-row data-stage="pronto" data-search="XYZ1A23 TRACKER PATRICIA SOUZA" class="w-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-lg py-gutter-md shadow-sm hover:border-light-primary-container/50 transition-colors duration-state-change ease-state-change flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0 lg:w-[30%]">
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md px-gutter-md py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant tabular-nums shrink-0">XYZ-1A23</span>
+            <div class="flex flex-col min-w-0">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Chevrolet Tracker 2021</h3>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Patrícia Souza</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-gutter-sm lg:flex-1 min-w-0">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface flex-1">Alinhamento 3D e balanceamento</p>
+            <span data-design-text-token="label-md" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0 self-start sm:self-center">Pronto</span>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-gutter-md shrink-0 pt-gutter-sm lg:pt-0 border-t lg:border-t-0 border-light-outline-variant">
+            <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-on-surface tabular-nums shrink-0">R$ 490,00</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-md hover:bg-light-primary transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                <span data-design-text-token="label-md">Editar OS</span>
+              </button>
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">print</span>
+                <span data-design-text-token="label-md">Imprimir Comprovante</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Linha 8: Pronto -->
+        <article data-os-row data-stage="pronto" data-search="CDE5B67 ARGO BRUNO ROCHA" class="w-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-lg py-gutter-md shadow-sm hover:border-light-primary-container/50 transition-colors duration-state-change ease-state-change flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0 lg:w-[30%]">
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md px-gutter-md py-gutter-xs rounded bg-light-surface-container text-light-on-surface border border-light-outline-variant tabular-nums shrink-0">CDE-5B67</span>
+            <div class="flex flex-col min-w-0">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Fiat Argo Drive 2020</h3>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Bruno Rocha</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-gutter-sm lg:flex-1 min-w-0">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface flex-1">Higienização de ar-condicionado e filtro</p>
+            <span data-design-text-token="label-md" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-md shrink-0 self-start sm:self-center">Pronto</span>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-gutter-md shrink-0 pt-gutter-sm lg:pt-0 border-t lg:border-t-0 border-light-outline-variant">
+            <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-on-surface tabular-nums shrink-0">R$ 420,00</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-md hover:bg-light-primary transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                <span data-design-text-token="label-md">Editar OS</span>
+              </button>
+              <button type="button" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change inline-flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">print</span>
+                <span data-design-text-token="label-md">Imprimir Comprovante</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+      </section>
+    </main>
+
+    <!-- Barra de Navegação Inferior Fixa (Mobile) -->
+    <nav aria-label="Navegação rápida inferior" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-light-inverse-surface text-light-inverse-on-surface border-t border-light-outline-variant/20 grid grid-cols-4 px-gutter-xs py-gutter-xs">
+      <a href="#patio" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md bg-light-primary-container text-light-on-primary-container">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">garage</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md">Pátio</span>
+      </a>
+      <a href="#agenda" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-light-inverse-on-surface/80 hover:text-light-inverse-on-surface">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_month</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md">Agenda</span>
+      </a>
+      <a href="#clientes" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-light-inverse-on-surface/80 hover:text-light-inverse-on-surface">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">directions_car</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md">Clientes</span>
+      </a>
+      <a href="#financeiro" class="flex flex-col items-center justify-center gap-gutter-xs min-h-[52px] rounded-md text-light-inverse-on-surface/80 hover:text-light-inverse-on-surface">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md">Caixa</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      // Menu hambúrguer mobile
+      const menuBtn = document.getElementById('mobile-menu-toggle');
+      const mobileDrawer = document.getElementById('mobile-drawer');
+      if (menuBtn && mobileDrawer) {
+        menuBtn.addEventListener('click', function () {
+          const isHidden = mobileDrawer.hidden;
+          mobileDrawer.hidden = !isHidden;
+          menuBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+        });
+      }
+
+      // Filtro de etapas e busca rápida combinados
+      const filterButtons = document.querySelectorAll('.stage-filter-btn');
+      const osRows = document.querySelectorAll('[data-os-row]');
+      const searchInput = document.getElementById('patio-search');
+      let activeStage = 'all';
+
+      function applyFilters() {
+        const query = searchInput
+          ? searchInput.value.trim().toUpperCase().replace(/[^A-Z0-9 ]/g, '')
+          : '';
+
+        osRows.forEach(function (row) {
+          const rowStage = row.getAttribute('data-stage') || '';
+          const haystack = (row.getAttribute('data-search') || '').toUpperCase();
+          const matchesStage = activeStage === 'all' || rowStage === activeStage;
+          const matchesSearch = query === '' || haystack.includes(query);
+          row.hidden = !(matchesStage && matchesSearch);
+        });
+      }
+
+      filterButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeStage = btn.getAttribute('data-stage-filter') || 'all';
+
+          filterButtons.forEach(function (b) {
+            b.setAttribute('aria-selected', 'false');
+            b.classList.remove('bg-light-primary-container', 'text-light-on-primary-container', 'shadow-sm');
+            b.classList.add('bg-light-surface-container-lowest', 'text-light-on-surface-variant', 'border', 'border-light-outline-variant', 'hover:bg-light-surface-container');
+          });
+          btn.setAttribute('aria-selected', 'true');
+          btn.classList.remove('bg-light-surface-container-lowest', 'text-light-on-surface-variant', 'border', 'border-light-outline-variant', 'hover:bg-light-surface-container');
+          btn.classList.add('bg-light-primary-container', 'text-light-on-primary-container', 'shadow-sm');
+
+          applyFilters();
+        });
+      });
+
+      if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
+      }
+    })();
+  </script>
+
+
+</body></html>
