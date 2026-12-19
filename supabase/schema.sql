@@ -698,6 +698,9 @@ CREATE POLICY "showcase_items_admin_write"
   USING (public.has_permission('configuracoes', 'editarVitrine'))
   WITH CHECK (public.has_permission('configuracoes', 'editarVitrine'));
 
+GRANT SELECT ON public.workshop_settings, public.structure_highlights, public.showcase_items TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.workshop_settings, public.structure_highlights, public.showcase_items TO authenticated;
+
 CREATE POLICY "service_categories_public_select"
   ON public.service_categories FOR SELECT
   TO anon, authenticated

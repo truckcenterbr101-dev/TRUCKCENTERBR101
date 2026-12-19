@@ -24,6 +24,7 @@ import {
   getOsTotals,
   getPhonePlaceholderFromSettings,
   getTodaySP,
+  normalizeDigits,
   normalizeOperatingHours,
 } from '../utils/format';
 import {
@@ -251,7 +252,11 @@ export const PortalView: React.FC<PortalViewProps> = ({
         setTrackedSlots([]);
         setTrackedCustomerName('');
         setTrackError(
-          `Nenhum veículo encontrado com este WhatsApp e PIN. Confira os dados cadastrados ou fale com a oficina (${settings.telefone}).`
+          `Nenhum veículo encontrado com este WhatsApp e PIN. Confira os dados cadastrados ou ${
+            settings.telefone.trim()
+              ? `fale com a oficina (${settings.telefone.trim()})`
+              : 'fale com a recepção da oficina'
+          }.`
         );
         return;
       }
@@ -293,7 +298,11 @@ export const PortalView: React.FC<PortalViewProps> = ({
 
     if (activeServices.length === 0) {
       setBookingError(
-        `Nenhum serviço disponível para agendamento online no momento. Fale com a oficina (${settings.telefone}).`
+        `Nenhum serviço disponível para agendamento online no momento. ${
+          settings.telefone.trim()
+            ? `Fale com a oficina (${settings.telefone.trim()}).`
+            : 'Fale com a recepção da oficina.'
+        }`
       );
       return;
     }
@@ -398,10 +407,10 @@ export const PortalView: React.FC<PortalViewProps> = ({
               </div>
               <div className="flex flex-col">
                 <h1 className="font-headline text-headline-md text-[var(--text-primary)]">
-                  {settings.nome}
+                  {settings.nome || 'TRUCK CENTER BR101'}
                 </h1>
                 <span className="font-label text-label-md text-[var(--color-blue-bright)]">
-                  {settings.subtitulo}
+                  {settings.subtitulo.trim() || 'Oficina Mecânica & Diagnóstico Especializado'}
                 </span>
               </div>
             </div>
@@ -429,48 +438,112 @@ export const PortalView: React.FC<PortalViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-[var(--border-color)]">
-            <div className="flex flex-col gap-1 min-w-0">
-              <div className="flex items-center gap-gutter-sm">
-                <Icon
-                  name="location_on"
-                  className="text-[18px] text-[var(--color-green-bright)] shrink-0"
-                />
-                <p className="font-body text-body-md text-[var(--text-secondary)]">
-                  {formatWorkshopFullAddress(settings)} · {settings.telefone}
-                </p>
-              </div>
-              {(settings.instagram || settings.email) && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-[26px] font-body text-label-md text-[var(--text-secondary)]">
-                  {settings.instagram && (() => {
-                    const igUrl = formatInstagramUrl(settings.instagram);
-                    return igUrl ? (
-                      <a
-                        href={igUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[var(--color-blue-bright)] hover:underline"
-                      >
-                        Instagram: {settings.instagram}
-                      </a>
-                    ) : (
-                      <span>Instagram: {settings.instagram}</span>
-                    );
-                  })()}
-                  {settings.instagram && settings.email && <span aria-hidden="true">·</span>}
-                  {settings.email && <span>{settings.email}</span>}
+          {(() => {
+            const fullAddress = formatWorkshopFullAddress(settings);
+            const phoneDisplay = settings.telefone.trim();
+            const phoneDigits = normalizeDigits(phoneDisplay);
+            const phoneHref =
+              phoneDigits.length >= 10 && phoneDigits.length <= 11
+                ? `https://wa.me/55${phoneDigits}`
+                : phoneDigits
+                  ? `tel:${phoneDigits}`
+                  : null;
+            const cnpjDisplay = settings.cnpj.trim();
+            const emailDisplay = settings.email.trim();
+            const instagramDisplay = settings.instagram.trim();
+            const igUrl = instagramDisplay ? formatInstagramUrl(instagramDisplay) : null;
+
+            return (
+              <div className="flex flex-wrap items-start justify-between gap-gutter-sm pt-gutter-sm border-t border-[var(--border-color)]">
+                <div className="flex flex-col gap-1.5 min-w-0 flex-1">
+                  {/* Endereço completo com ícone ou fallback institucional limpo */}
+                  <div className="flex items-start gap-gutter-sm">
+                    <Icon
+                      name="location_on"
+                      className="text-[18px] text-[var(--color-green-bright)] shrink-0 mt-0.5"
+                    />
+                    <p className="font-body text-body-md text-[var(--text-secondary)]">
+                      {fullAddress ||
+                        'BR-101 • Configure o endereço e telefone em Configurações no Painel Administrativo'}
+                    </p>
+                  </div>
+
+                  {/* Telefone / WhatsApp clicável + CNPJ */}
+                  {(phoneDisplay || cnpjDisplay) && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-[26px]">
+                      {phoneDisplay &&
+                        (phoneHref ? (
+                          <a
+                            href={phoneHref}
+                            target={phoneHref.startsWith('https://') ? '_blank' : undefined}
+                            rel={
+                              phoneHref.startsWith('https://') ? 'noopener noreferrer' : undefined
+                            }
+                            className="inline-flex items-center gap-1.5 font-mono text-label-md text-[var(--color-green-bright)] hover:underline"
+                          >
+                            <Icon name="call" className="text-[15px] shrink-0" />
+                            <span>{phoneDisplay}</span>
+                          </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 font-mono text-label-md text-[var(--text-primary)]">
+                            <Icon
+                              name="call"
+                              className="text-[15px] text-[var(--color-green-bright)] shrink-0"
+                            />
+                            <span>{phoneDisplay}</span>
+                          </span>
+                        ))}
+
+                      {cnpjDisplay && (
+                        <span className="inline-flex items-center gap-1.5 font-mono text-label-md text-[var(--text-secondary)] tabular-nums">
+                          <Icon name="badge" className="text-[15px] shrink-0" />
+                          <span>CNPJ: {cnpjDisplay}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Instagram e E-mail */}
+                  {(instagramDisplay || emailDisplay) && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-[26px] font-body text-label-md text-[var(--text-secondary)]">
+                      {instagramDisplay &&
+                        (igUrl ? (
+                          <a
+                            href={igUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[var(--color-blue-bright)] hover:underline"
+                          >
+                            Instagram: {instagramDisplay}
+                          </a>
+                        ) : (
+                          <span>Instagram: {instagramDisplay}</span>
+                        ))}
+                      {instagramDisplay && emailDisplay && <span aria-hidden="true">·</span>}
+                      {emailDisplay && (
+                        <a
+                          href={`mailto:${emailDisplay}`}
+                          className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
+                        >
+                          <Icon name="mail" className="text-[14px] shrink-0" />
+                          <span>{emailDisplay}</span>
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={onGoToAdminLogin}
-              className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-lg bg-transparent text-slate-200 hover:bg-white/5 hover:border-white/20 border border-white/10 font-label text-label-md transition-colors whitespace-nowrap shrink-0"
-            >
-              <Icon name="lock" className="text-[15px]" />
-              <span>Acesso Oficina</span>
-            </button>
-          </div>
+
+                <button
+                  type="button"
+                  onClick={onGoToAdminLogin}
+                  className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-lg bg-transparent text-slate-200 hover:bg-white/5 hover:border-white/20 border border-white/10 font-label text-label-md transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Icon name="lock" className="text-[15px]" />
+                  <span>Acesso Oficina</span>
+                </button>
+              </div>
+            );
+          })()}
         </div>
       </header>
 

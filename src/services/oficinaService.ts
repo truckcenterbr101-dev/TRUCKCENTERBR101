@@ -1422,16 +1422,26 @@ const supabaseOficinaService = {
     showcaseItems: ShowcaseServiceItem[];
   }): Promise<WorkshopState> {
     const sb = getSupabaseClient();
-    const upd = await sb.from('workshop_settings').upsert(
-      {
+    const existing = await sb.from('workshop_settings').select('id').eq('id', 1).maybeSingle();
+    assertSupabaseOk(existing, 'Erro ao consultar configurações da vitrine');
+    if (existing.data) {
+      const upd = await sb
+        .from('workshop_settings')
+        .update({
+          showcase_title: payload.showcaseTitle,
+          showcase_subtitle: payload.showcaseSubtitle,
+        })
+        .eq('id', 1);
+      assertSupabaseOk(upd, 'Erro ao atualizar cabeçalho da vitrine');
+    } else {
+      const ins = await sb.from('workshop_settings').insert({
         id: 1,
         nome: EMPTY_WORKSHOP_SETTINGS.nome,
         showcase_title: payload.showcaseTitle,
         showcase_subtitle: payload.showcaseSubtitle,
-      },
-      { onConflict: 'id' }
-    );
-    assertSupabaseOk(upd, 'Erro ao atualizar cabeçalho da vitrine');
+      });
+      assertSupabaseOk(ins, 'Erro ao salvar cabeçalho da vitrine');
+    }
     await this.updateHighlights(payload.highlights);
     return this.updateShowcaseItems(payload.showcaseItems);
   },
