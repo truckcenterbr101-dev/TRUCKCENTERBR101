@@ -34,6 +34,7 @@ import {
   addDaysISO,
   downloadCSV,
   getMonthStartSP,
+  getNowBrasiliaTimestampISO,
   getTodaySP,
   normalizeDigits,
   normalizeOperatingHours,
@@ -2342,7 +2343,7 @@ const supabaseOficinaService = {
 
     const upd = await sb
       .from('financial_transactions')
-      .update({ estornado: true, estornado_em: new Date().toISOString() })
+      .update({ estornado: true, estornado_em: getNowBrasiliaTimestampISO() })
       .eq('id', txId);
     assertSupabaseOk(upd, 'Erro ao estornar transação');
 

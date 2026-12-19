@@ -56,6 +56,37 @@ BEGIN
 END;
 $$;
 
+-- -----------------------------------------------------------------------------
+-- Utilitários oficiais de fuso horário de Brasília (America/Sao_Paulo / UTC-3)
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.brasilia_now()
+RETURNS TIMESTAMP
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT now() AT TIME ZONE 'America/Sao_Paulo';
+$$;
+
+CREATE OR REPLACE FUNCTION public.brasilia_today()
+RETURNS DATE
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::DATE;
+$$;
+
+CREATE OR REPLACE FUNCTION public.brasilia_time()
+RETURNS TIME
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::TIME;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.brasilia_now() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.brasilia_today() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.brasilia_time() TO anon, authenticated;
+
 -- =============================================================================
 -- 1. FUNCIONÁRIOS & PERMISSÕES (vinculado ao Supabase Auth)
 -- =============================================================================
@@ -76,7 +107,7 @@ CREATE TABLE IF NOT EXISTS public.employees (
   telefone TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'Ativo' CHECK (status IN ('Ativo', 'Inativo')),
   permissoes JSONB NOT NULL DEFAULT '{}'::jsonb,
-  criado_em DATE NOT NULL DEFAULT CURRENT_DATE,
+  criado_em DATE NOT NULL DEFAULT public.brasilia_today(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -238,7 +269,7 @@ CREATE TABLE IF NOT EXISTS public.budgets (
   created_by_employee_id UUID REFERENCES public.employees(id) ON DELETE SET NULL,
   km TEXT DEFAULT '',
   pin CHAR(4),
-  data_criacao DATE NOT NULL DEFAULT CURRENT_DATE,
+  data_criacao DATE NOT NULL DEFAULT public.brasilia_today(),
   validade_dias INTEGER NOT NULL DEFAULT 7 CHECK (validade_dias > 0),
   data_validade DATE NOT NULL,
   status TEXT NOT NULL DEFAULT 'Aberto / Enviado' CHECK (
@@ -293,8 +324,8 @@ CREATE TABLE IF NOT EXISTS public.service_orders (
   responsible_employee_id UUID REFERENCES public.employees(id) ON DELETE SET NULL,
   km TEXT NOT NULL DEFAULT '',
   pin CHAR(4) NOT NULL,
-  data_entrada DATE NOT NULL DEFAULT CURRENT_DATE,
-  previsao_entrega DATE NOT NULL DEFAULT CURRENT_DATE,
+  data_entrada DATE NOT NULL DEFAULT public.brasilia_today(),
+  previsao_entrega DATE NOT NULL DEFAULT public.brasilia_today(),
   data_entrega DATE,
   previsao_texto TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'Aguardando Avaliação' CHECK (
@@ -449,7 +480,7 @@ CREATE TABLE IF NOT EXISTS public.purchases (
   descricao TEXT NOT NULL,
   fornecedor TEXT NOT NULL,
   nota_recibo TEXT,
-  data_compra DATE NOT NULL DEFAULT CURRENT_DATE,
+  data_compra DATE NOT NULL DEFAULT public.brasilia_today(),
   valor_total NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (valor_total >= 0),
   status_pagamento TEXT NOT NULL DEFAULT 'Pago / Efetivado' CHECK (
     status_pagamento IN ('Pago / Efetivado', 'Pendente / A Pagar')
@@ -477,7 +508,7 @@ CREATE TABLE IF NOT EXISTS public.financial_transactions (
   recurring_expense_id UUID REFERENCES public.recurring_expenses(id) ON DELETE SET NULL,
   payment_method_id UUID REFERENCES public.payment_methods(id) ON DELETE SET NULL,
   employee_id UUID REFERENCES public.employees(id) ON DELETE SET NULL,
-  data_lancamento DATE NOT NULL DEFAULT CURRENT_DATE,
+  data_lancamento DATE NOT NULL DEFAULT public.brasilia_today(),
   data_vencimento DATE,
   descricao TEXT NOT NULL,
   categoria TEXT NOT NULL,
@@ -1217,6 +1248,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
+  v_today_br DATE := public.brasilia_today();
+  v_now_time_br TIME := public.brasilia_time();
   v_digits TEXT := regexp_replace(COALESCE(p_whatsapp, ''), '\D', '', 'g');
   v_placa_upper TEXT := UPPER(trim(COALESCE(p_placa, '')));
   v_placa_norm TEXT := UPPER(regexp_replace(COALESCE(p_placa, ''), '[^A-Za-z0-9]', '', 'g'));
@@ -1233,6 +1266,10 @@ DECLARE
 BEGIN
   IF trim(COALESCE(p_nome, '')) = '' OR length(v_digits) < 8 OR length(v_placa_norm) < 5 OR length(v_pin) <> 4 THEN
     RAISE EXCEPTION 'Dados inválidos para agendamento. Verifique nome, WhatsApp, placa e PIN de 4 dígitos.';
+  END IF;
+
+  IF p_data_iso < v_today_br OR (p_data_iso = v_today_br AND p_horario <= v_now_time_br) THEN
+    RAISE EXCEPTION 'Não é possível agendar em data ou horário já encerrado (horário de Brasília). Escolha outro horário disponível.';
   END IF;
 
   -- Serializa requisições simultâneas para exatamente a mesma data e horário
