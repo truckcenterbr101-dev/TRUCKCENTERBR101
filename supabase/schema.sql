@@ -1404,3 +1404,5 @@ $$;
 
 REVOKE ALL ON FUNCTION public.bootstrap_first_admin(TEXT, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.bootstrap_first_admin(TEXT, TEXT, TEXT) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
