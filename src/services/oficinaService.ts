@@ -61,6 +61,7 @@ import {
   mapTransactionRow,
   mapVehicleRow,
 } from './supabaseMappers';
+import { createInMemoryOficinaService } from './inMemoryFallback';
 
 export const EMPLOYEE_ROLES: EmployeeRole[] = [
   'Administrador / Chefe',
@@ -831,7 +832,7 @@ function buildDueDateInMonth(ym: string, diaVencimento: number): string {
 // Serviço Principal (100% Supabase)
 // =============================================================================
 
-export const oficinaService = {
+const supabaseOficinaService = {
   isConfigured(): boolean {
     return isSupabaseConfigured;
   },
@@ -2521,3 +2522,7 @@ export const oficinaService = {
     return { filename, osCount: state.orders.length, txCount: state.transactions.length };
   },
 };
+
+export const oficinaService = isSupabaseConfigured
+  ? supabaseOficinaService
+  : createInMemoryOficinaService(FULL_ADMIN_PERMISSIONS, normalizePermissions);
