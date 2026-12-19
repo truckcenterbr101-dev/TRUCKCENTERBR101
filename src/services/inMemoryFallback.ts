@@ -501,6 +501,21 @@ export function createInMemoryOficinaService(
       pin: string;
       informacoesVeiculo?: string;
     }): Promise<{ state: WorkshopState; order: ServiceOrder; slot: AgendaSlot }> {
+      const existingConflict = state.slots.find(
+        (s) =>
+          s.dateISO === payload.dataISO &&
+          s.time === payload.horario &&
+          (s.status === 'bloqueado' ||
+            (s.status === 'ocupado' && s.agendaStatus !== 'Cancelado' && s.agendaStatus !== 'Falta'))
+      );
+      if (existingConflict) {
+        throw new Error(
+          existingConflict.status === 'bloqueado'
+            ? 'Este horário está bloqueado pela oficina. Por favor, escolha outro horário disponível.'
+            : 'Este horário já foi reservado por outro cliente. Por favor, escolha outro horário disponível.'
+        );
+      }
+
       const { created } = await this.createServiceOrder({
         placa: payload.placa,
         modelo: payload.modelo,
@@ -532,6 +547,20 @@ export function createInMemoryOficinaService(
       return { state: snapshot(), order: clone(created), slot: clone(slot) };
     },
 
+    async getPublicAgendaAvailability(dateISO: string): Promise<AgendaSlot[]> {
+      return state.slots
+        .filter((s) => s.dateISO === dateISO)
+        .map((s) => ({
+          id: s.id,
+          dateISO: s.dateISO,
+          time: s.time,
+          status:
+            s.status === 'ocupado' && (s.agendaStatus === 'Cancelado' || s.agendaStatus === 'Falta')
+              ? 'livre'
+              : s.status,
+        }));
+    },
+
     async findCustomerTracking(
       whatsapp: string,
       pin: string
@@ -558,6 +587,25 @@ export function createInMemoryOficinaService(
     },
 
     async upsertAgendaSlot(slot: AgendaSlot): Promise<WorkshopState> {
+      if (slot.status === 'ocupado') {
+        const conflict = state.slots.find(
+          (s) =>
+            s.id !== slot.id &&
+            s.dateISO === slot.dateISO &&
+            s.time === slot.time &&
+            (s.status === 'bloqueado' ||
+              (s.status === 'ocupado' &&
+                s.agendaStatus !== 'Cancelado' &&
+                s.agendaStatus !== 'Falta'))
+        );
+        if (conflict) {
+          throw new Error(
+            conflict.status === 'bloqueado'
+              ? 'Este horário está bloqueado pela oficina. Por favor, escolha outro horário disponível.'
+              : 'Este horário já foi reservado por outro cliente. Por favor, escolha outro horário disponível.'
+          );
+        }
+      }
       const idx = state.slots.findIndex((s) => s.id === slot.id);
       if (idx >= 0) {
         state.slots[idx] = clone(slot);

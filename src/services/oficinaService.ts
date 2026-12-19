@@ -1820,12 +1820,46 @@ const supabaseOficinaService = {
       p_pin: payload.pin,
       p_informacoes_veiculo: payload.informacoesVeiculo || null,
     });
+    if (res.error?.code === '23505') {
+      throw new Error(
+        'Este horário já foi reservado por outro cliente. Por favor, escolha outro horário disponível.'
+      );
+    }
     const data = assertSupabaseOk(res, 'Erro ao confirmar agendamento no portal') as {
       order: ServiceOrder;
       slot: AgendaSlot;
     };
     const state = await this.loadState();
     return { state, order: data.order, slot: data.slot };
+  },
+
+  async getPublicAgendaAvailability(dateISO: string): Promise<AgendaSlot[]> {
+    const sb = getSupabaseClient();
+    const res = await sb.rpc('get_public_agenda_availability', { p_date: dateISO });
+    if (!res.error) {
+      const rows = (res.data as Record<string, unknown>[] | null) || [];
+      return rows.map((r) => ({
+        id: `avail-${String(r.date_iso)}-${String(r.time_slot).slice(0, 5)}`,
+        dateISO: String(r.date_iso),
+        time: String(r.time_slot).slice(0, 5),
+        status: String(r.status) as AgendaSlot['status'],
+      }));
+    }
+
+    const rangeRes = await sb.rpc('get_public_agenda_availability_range', {
+      p_start_date: dateISO,
+      p_end_date: dateISO,
+    });
+    if (!rangeRes.error) {
+      const rows = (rangeRes.data as Record<string, unknown>[] | null) || [];
+      return rows.map((r) => ({
+        id: String(r.id),
+        dateISO: String(r.date_iso),
+        time: String(r.time_slot).slice(0, 5),
+        status: String(r.status) as AgendaSlot['status'],
+      }));
+    }
+    return [];
   },
 
   async findCustomerTracking(
@@ -1911,6 +1945,33 @@ const supabaseOficinaService = {
       vehicleId = linked.vehicleId;
     }
 
+    if (slot.status === 'ocupado') {
+      const existingRes = await sb
+        .from('agenda_slots')
+        .select('id, status, agenda_status')
+        .eq('date_iso', slot.dateISO)
+        .eq('time_slot', slot.time)
+        .maybeSingle();
+
+      const existing = existingRes.data as
+        | { id: string; status: string; agenda_status: string | null }
+        | null;
+      const isEditingSameRow = existing && isUuid(slot.id) && String(existing.id) === slot.id;
+      const isActiveBooking =
+        existing &&
+        existing.status === 'ocupado' &&
+        !['Cancelado', 'Falta'].includes(existing.agenda_status || 'Agendado');
+      const isBlocked = existing && existing.status === 'bloqueado';
+
+      if (existing && !isEditingSameRow && (isActiveBooking || isBlocked)) {
+        throw new Error(
+          isBlocked
+            ? 'Este horário está bloqueado pela oficina. Por favor, escolha outro horário disponível.'
+            : 'Este horário já foi reservado por outro cliente. Por favor, escolha outro horário disponível.'
+        );
+      }
+    }
+
     const rowData = {
       date_iso: slot.dateISO,
       time_slot: slot.time,
@@ -1926,6 +1987,11 @@ const supabaseOficinaService = {
     };
 
     const res = await sb.from('agenda_slots').upsert(rowData, { onConflict: 'date_iso,time_slot' });
+    if (res.error?.code === '23505') {
+      throw new Error(
+        'Este horário já foi reservado por outro cliente. Por favor, escolha outro horário disponível.'
+      );
+    }
     assertSupabaseOk(res, 'Erro ao salvar horário na agenda');
     return this.loadState();
   },

@@ -2,6 +2,8 @@
 
 Este documento define as diretrizes arquiteturais obrigatórias para **todas** as alterações, correções e novas funcionalidades do sistema **TRUCK CENTER BR101**.
 
+> **⚠️ REGRA OBRIGATÓRIA DE BANCO DE DADOS (SUPABASE):** Antes de criar ou alterar qualquer tabela, coluna, índice, constraint, política RLS, trigger ou função RPC, leia e siga rigorosamente **`INSTRUCOES_BANCO_DE_DADOS.md`**. É **proibido** editar apenas `supabase/schema.sql` silenciosamente: toda mudança deve atualizar `supabase/schema.sql`, gerar migração incremental idempotente em `supabase/migrations/YYYYMMDD_HHMM_descricao_curta.sql` (com `NOTIFY pgrst, 'reload schema';`) e exibir o SQL completo com explicação em português no chat.
+
 ---
 
 ## 1. Fonte Única da Verdade (Single Source of Truth)

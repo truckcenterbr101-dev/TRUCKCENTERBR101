@@ -377,6 +377,10 @@ CREATE TABLE IF NOT EXISTS public.agenda_slots (
 );
 
 CREATE INDEX IF NOT EXISTS idx_agenda_slots_date_time ON public.agenda_slots(date_iso, time_slot);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_agenda_slots_active_date_time
+  ON public.agenda_slots (date_iso, time_slot)
+  WHERE status = 'ocupado'
+    AND COALESCE(agenda_status, 'Agendado') NOT IN ('Cancelado', 'Falta');
 CREATE INDEX IF NOT EXISTS idx_agenda_slots_status ON public.agenda_slots(status);
 CREATE INDEX IF NOT EXISTS idx_agenda_slots_agenda_status ON public.agenda_slots(agenda_status);
 CREATE INDEX IF NOT EXISTS idx_agenda_slots_customer_id ON public.agenda_slots(customer_id);
@@ -1043,7 +1047,13 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT a.date_iso, a.time_slot, a.status
+  SELECT
+    a.date_iso,
+    a.time_slot,
+    CASE
+      WHEN a.status = 'ocupado' AND COALESCE(a.agenda_status, 'Agendado') IN ('Cancelado', 'Falta') THEN 'livre'
+      ELSE a.status
+    END AS status
   FROM public.agenda_slots a
   WHERE a.date_iso = p_date
   ORDER BY a.time_slot;
@@ -1069,7 +1079,14 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT a.id, a.date_iso, a.time_slot, a.status
+  SELECT
+    a.id,
+    a.date_iso,
+    a.time_slot,
+    CASE
+      WHEN a.status = 'ocupado' AND COALESCE(a.agenda_status, 'Agendado') IN ('Cancelado', 'Falta') THEN 'livre'
+      ELSE a.status
+    END AS status
   FROM public.agenda_slots a
   WHERE a.date_iso BETWEEN p_start_date AND p_end_date
   ORDER BY a.date_iso, a.time_slot;
@@ -1212,17 +1229,33 @@ DECLARE
   v_next_num INTEGER;
   v_slot_id UUID;
   v_existing_slot_status TEXT;
+  v_existing_agenda_status TEXT;
 BEGIN
   IF trim(COALESCE(p_nome, '')) = '' OR length(v_digits) < 8 OR length(v_placa_norm) < 5 OR length(v_pin) <> 4 THEN
     RAISE EXCEPTION 'Dados inválidos para agendamento. Verifique nome, WhatsApp, placa e PIN de 4 dígitos.';
   END IF;
 
-  SELECT s.status INTO v_existing_slot_status
-  FROM public.agenda_slots s
-  WHERE s.date_iso = p_data_iso AND s.time_slot = p_horario;
+  -- Serializa requisições simultâneas para exatamente a mesma data e horário
+  -- (impede corrida mesmo quando ainda não existe registro em agenda_slots).
+  PERFORM pg_advisory_xact_lock(
+    hashtext(p_data_iso::TEXT || '|' || to_char(p_horario, 'HH24:MI'))
+  );
 
-  IF v_existing_slot_status IS NOT NULL AND v_existing_slot_status <> 'livre' THEN
-    RAISE EXCEPTION 'Este horário não está mais disponível. Escolha outro horário.';
+  -- Verifica explicitamente se já existe bloqueio ou agendamento ativo
+  SELECT s.status, s.agenda_status
+    INTO v_existing_slot_status, v_existing_agenda_status
+  FROM public.agenda_slots s
+  WHERE s.date_iso = p_data_iso
+    AND s.time_slot = p_horario
+  FOR UPDATE;
+
+  IF v_existing_slot_status = 'bloqueado' THEN
+    RAISE EXCEPTION 'Este horário está bloqueado pela oficina. Por favor, escolha outro horário disponível.';
+  END IF;
+
+  IF v_existing_slot_status = 'ocupado'
+     AND COALESCE(v_existing_agenda_status, 'Agendado') NOT IN ('Cancelado', 'Falta') THEN
+    RAISE EXCEPTION 'Este horário já foi reservado por outro cliente. Por favor, escolha outro horário disponível.';
   END IF;
 
   -- 1. Upsert Cliente
@@ -1276,7 +1309,7 @@ BEGIN
   )
   RETURNING id INTO v_os_id;
 
-  -- 6. Upsert Agenda Slot
+  -- 6. Inserir ou reutilizar slot livre/cancelado/falta (nunca sobrescreve reserva ativa)
   INSERT INTO public.agenda_slots (
     date_iso, time_slot, status, agenda_status, origin,
     customer_id, vehicle_id, service_id, service_order_id,
@@ -1298,7 +1331,16 @@ BEGIN
     servico_nome = EXCLUDED.servico_nome,
     informacoes_veiculo = EXCLUDED.informacoes_veiculo,
     pin = EXCLUDED.pin
+  WHERE public.agenda_slots.status = 'livre'
+     OR (
+       public.agenda_slots.status = 'ocupado'
+       AND COALESCE(public.agenda_slots.agenda_status, 'Agendado') IN ('Cancelado', 'Falta')
+     )
   RETURNING id INTO v_slot_id;
+
+  IF v_slot_id IS NULL THEN
+    RAISE EXCEPTION 'Este horário já foi reservado por outro cliente. Por favor, escolha outro horário disponível.';
+  END IF;
 
   RETURN jsonb_build_object(
     'order', jsonb_build_object(
@@ -1339,6 +1381,9 @@ BEGIN
       'osId', v_os_id
     )
   );
+EXCEPTION
+  WHEN unique_violation THEN
+    RAISE EXCEPTION 'Este horário já foi reservado por outro cliente. Por favor, escolha outro horário disponível.';
 END;
 $$;
 

@@ -140,11 +140,54 @@ export const PortalView: React.FC<PortalViewProps> = ({
     }
   }, [activeServices, servico]);
 
+  const [liveAvailability, setLiveAvailability] = useState<{
+    dateISO: string;
+    slots: AgendaSlot[];
+  } | null>(null);
+
+  const refreshAvailabilityForDate = async (targetDateISO: string) => {
+    if (!targetDateISO) return;
+    try {
+      const freshSlots = await oficinaService.getPublicAgendaAvailability(targetDateISO);
+      setLiveAvailability({ dateISO: targetDateISO, slots: freshSlots });
+    } catch {
+      // Fallback silencioso para os slots já carregados no estado
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    if (!dataISO) return;
+    oficinaService
+      .getPublicAgendaAvailability(dataISO)
+      .then((freshSlots) => {
+        if (!active) return;
+        setLiveAvailability({ dateISO: dataISO, slots: freshSlots });
+      })
+      .catch(() => {
+        // Mantém fallback dos slots já carregados
+      });
+    return () => {
+      active = false;
+    };
+  }, [dataISO, slots]);
+
   const occupiedTimesForDate = useMemo(() => {
-    return new Set(
-      slots.filter((s) => s.dateISO === dataISO && s.status !== 'livre').map((s) => s.time)
-    );
-  }, [slots, dataISO]);
+    const sourceSlots =
+      liveAvailability && liveAvailability.dateISO === dataISO
+        ? liveAvailability.slots
+        : slots.filter((s) => s.dateISO === dataISO);
+    const set = new Set<string>();
+    sourceSlots.forEach((s) => {
+      const isOccupiedOrBlocked =
+        s.status === 'bloqueado' ||
+        (s.status === 'ocupado' && s.agendaStatus !== 'Cancelado' && s.agendaStatus !== 'Falta');
+      if (isOccupiedOrBlocked) {
+        set.add(s.time);
+      }
+    });
+    return set;
+  }, [liveAvailability, slots, dataISO]);
 
   const unavailableTimesForDate = useMemo(() => {
     const unavailable = new Set<string>(occupiedTimesForDate);
@@ -304,12 +347,14 @@ export const PortalView: React.FC<PortalViewProps> = ({
       setModelo('');
       setInformacoesVeiculo('');
       setPin('');
+      await refreshAvailabilityForDate(dataISO);
     } catch (err) {
       setBookingError(
         err instanceof Error
           ? err.message
           : `Horário indisponível. Os atendimentos funcionam das ${operatingHours.abertura} às ${operatingHours.fechamento}.`
       );
+      await refreshAvailabilityForDate(dataISO);
     } finally {
       setIsSubmittingBooking(false);
     }
@@ -632,7 +677,9 @@ export const PortalView: React.FC<PortalViewProps> = ({
                     </legend>
                     <div className="grid grid-cols-3 sm:grid-cols-4 gap-gutter-sm">
                       {portalTimeSlots.map((slotTime) => {
-                        const isUnavailable = unavailableTimesForDate.has(slotTime);
+                        const isOccupied = occupiedTimesForDate.has(slotTime);
+                        const isPastToday = !isOccupied && dataISO === todaySP && slotTime <= nowSP;
+                        const isUnavailable = isOccupied || isPastToday;
                         const isSelected = horario === slotTime && !isUnavailable;
                         return (
                           <button
@@ -640,16 +687,35 @@ export const PortalView: React.FC<PortalViewProps> = ({
                             type="button"
                             disabled={isUnavailable}
                             aria-pressed={isSelected}
+                            aria-label={
+                              isOccupied
+                                ? `${slotTime} — Ocupado`
+                                : isPastToday
+                                  ? `${slotTime} — Encerrado`
+                                  : `${slotTime} — Disponível`
+                            }
                             onClick={() => setHorario(slotTime)}
-                            className={`min-h-[44px] px-gutter-sm py-gutter-sm rounded border font-mono text-mono-md tabular-nums transition-colors ${
-                              isUnavailable
-                                ? 'border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)]/40 line-through cursor-not-allowed'
-                                : isSelected
-                                  ? 'border-[var(--color-green)] bg-[var(--color-green)] text-[#041508] shadow-sm'
-                                  : 'border-[var(--border-color)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--color-green)]/70'
+                            className={`min-h-[48px] px-gutter-sm py-gutter-xs rounded border font-mono text-mono-md tabular-nums transition-colors flex flex-col items-center justify-center leading-tight ${
+                              isOccupied
+                                ? 'border-[#7F1D1D]/50 bg-[#1B1014] text-[#FCA5A5]/80 cursor-not-allowed'
+                                : isPastToday
+                                  ? 'border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)]/40 line-through cursor-not-allowed'
+                                  : isSelected
+                                    ? 'border-[var(--color-green)] bg-[var(--color-green)] text-[#041508] shadow-sm'
+                                    : 'border-[var(--border-color)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--color-green)]/70'
                             }`}
                           >
-                            <span>{slotTime}</span>
+                            <span className={isOccupied ? 'line-through' : ''}>{slotTime}</span>
+                            {isOccupied && (
+                              <span className="font-label text-[10px] font-semibold uppercase tracking-wide text-[#FCA5A5]">
+                                Ocupado
+                              </span>
+                            )}
+                            {isPastToday && (
+                              <span className="font-label text-[10px] font-medium uppercase tracking-wide text-[var(--text-secondary)]/50 no-underline">
+                                Encerrado
+                              </span>
+                            )}
                           </button>
                         );
                       })}
