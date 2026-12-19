@@ -7,6 +7,22 @@ import {
   normalizeDigits,
   normalizePlate,
 } from '../utils/format';
+import {
+  formatPhoneBR,
+  formatPlateBR,
+  formatVehicleYear,
+  isValidPhoneBR,
+  isValidPlateBR,
+  isValidVehicleYear,
+  normalizePlateForDB,
+  normalizeVehicleModel,
+  PHONE_ERROR_MESSAGE,
+  PHONE_PLACEHOLDER,
+  PLATE_ERROR_MESSAGE,
+  PLATE_PLACEHOLDER,
+  YEAR_ERROR_MESSAGE,
+  YEAR_PLACEHOLDER,
+} from '../utils/formatters';
 import { Icon } from './Icon';
 import { QuickCustomerModal, QuickCustomerPayload } from './QuickCustomerModal';
 
@@ -69,6 +85,9 @@ export const NewOsModal: React.FC<NewOsModalProps> = ({
   const [informacoesVeiculo, setInformacoesVeiculo] = useState('');
   const [status, setStatus] = useState<OsStage>('Aguardando Avaliação');
   const [valorInicial, setValorInicial] = useState('0');
+  const [plateError, setPlateError] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [yearError, setYearError] = useState('');
 
   const filteredCustomers = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
@@ -95,9 +114,11 @@ export const NewOsModal: React.FC<NewOsModalProps> = ({
 
   if (!isOpen) return null;
 
-  const phonePlaceholder = getPhonePlaceholderFromSettings(settings.telefone);
+  const phonePlaceholder = PHONE_PLACEHOLDER || getPhonePlaceholderFromSettings(settings.telefone);
 
   const applyVehicleFields = (veh?: Customer['veiculos'][number]) => {
+    setPlateError('');
+    setYearError('');
     if (!veh) {
       setPlaca('');
       setModelo('');
@@ -105,9 +126,9 @@ export const NewOsModal: React.FC<NewOsModalProps> = ({
       setCor('');
       return;
     }
-    setPlaca(veh.placa);
+    setPlaca(formatPlateBR(veh.placa));
     setModelo(veh.modelo);
-    setAno(veh.ano && veh.ano !== '-' ? veh.ano : '');
+    setAno(veh.ano && veh.ano !== '-' ? formatVehicleYear(veh.ano) : '');
     setCor(veh.cor && veh.cor !== '-' ? veh.cor : '');
   };
 
@@ -127,7 +148,8 @@ export const NewOsModal: React.FC<NewOsModalProps> = ({
     const found = customers.find((c) => c.id === val);
     if (found) {
       setCliente(found.nome);
-      setWhatsapp(found.whatsapp);
+      setWhatsapp(formatPhoneBR(found.whatsapp));
+      setPhoneError('');
       setCpfCnpj(found.cpfCnpj || '');
       setPin(found.pin || '1234');
       if (found.veiculos.length > 0) {
@@ -184,19 +206,41 @@ export const NewOsModal: React.FC<NewOsModalProps> = ({
     setDescricao('');
     setInformacoesVeiculo('');
     setValorInicial('0');
+    setPlateError('');
+    setPhoneError('');
+    setYearError('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!placa.trim() || !modelo.trim() || !cliente.trim() || !descricao.trim()) return;
+    setPlateError('');
+    setPhoneError('');
+    setYearError('');
+
+    let hasError = false;
+    if (!isValidPlateBR(placa)) {
+      setPlateError(PLATE_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (!isValidPhoneBR(whatsapp)) {
+      setPhoneError(PHONE_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (!isValidVehicleYear(ano)) {
+      setYearError(YEAR_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (hasError) return;
+
+    if (!modelo.trim() || !cliente.trim() || !descricao.trim()) return;
     await onCreate({
-      placa: placa.trim().toUpperCase(),
-      modelo: modelo.trim(),
+      placa: normalizePlateForDB(placa),
+      modelo: normalizeVehicleModel(modelo),
       ano: ano.trim() || '2022',
       cor: cor.trim() || undefined,
       km: km.trim() || 'A conferir',
       cliente: cliente.trim(),
-      whatsapp: whatsapp.trim(),
+      whatsapp: formatPhoneBR(whatsapp),
       cpfCnpj: cpfCnpj.trim() || undefined,
       pin: pin.replace(/\D/g, '').slice(0, 4).padEnd(4, '0'),
       descricao: descricao.trim(),
@@ -247,7 +291,7 @@ export const NewOsModal: React.FC<NewOsModalProps> = ({
           </button>
         </header>
 
-        <form onSubmit={handleSubmit} className="p-gutter-xl flex flex-col gap-gutter-md">
+        <form onSubmit={handleSubmit} className="p-gutter-xl flex flex-col gap-gutter-md" noValidate>
           {/* Seletor Pesquisável de Cliente e Veículo Cadastrado */}
           <div className="rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] p-gutter-md flex flex-col gap-gutter-sm">
             <span className="font-label text-label-md text-[var(--color-blue-bright)]">
@@ -333,16 +377,26 @@ export const NewOsModal: React.FC<NewOsModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
             <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-[var(--text-primary)]">Placa (Mercosul)</span>
+              <span className="font-label text-label-md text-[var(--text-primary)]">Placa (Mercosul / Antiga)</span>
               <input
                 type="text"
                 required
                 maxLength={8}
-                placeholder="ABC-1D23"
+                placeholder={PLATE_PLACEHOLDER}
                 value={placa}
-                onChange={(e) => setPlaca(e.target.value.toUpperCase())}
-                className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-mono text-mono-md uppercase focus:border-[var(--color-green)] focus:outline-none"
+                onChange={(e) => {
+                  setPlaca(formatPlateBR(e.target.value));
+                  if (plateError) setPlateError('');
+                }}
+                className={`w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-mono text-mono-md uppercase focus:outline-none ${
+                  plateError ? 'border-light-error focus:border-light-error' : 'border-[var(--border-color)] focus:border-[var(--color-green)]'
+                }`}
               />
+              {plateError && (
+                <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                  {plateError}
+                </span>
+              )}
             </label>
             <label className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-md text-[var(--text-primary)]">Modelo do Veículo</span>
@@ -363,10 +417,22 @@ export const NewOsModal: React.FC<NewOsModalProps> = ({
               <input
                 type="text"
                 inputMode="numeric"
+                maxLength={9}
+                placeholder={YEAR_PLACEHOLDER}
                 value={ano}
-                onChange={(e) => setAno(e.target.value)}
-                className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-mono text-mono-md focus:border-[var(--color-green)] focus:outline-none"
+                onChange={(e) => {
+                  setAno(formatVehicleYear(e.target.value));
+                  if (yearError) setYearError('');
+                }}
+                className={`w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] font-mono text-mono-md focus:outline-none ${
+                  yearError ? 'border-light-error focus:border-light-error' : 'border-[var(--border-color)] focus:border-[var(--color-green)]'
+                }`}
               />
+              {yearError && (
+                <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                  {yearError}
+                </span>
+              )}
             </label>
             <label className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-md text-[var(--text-primary)]">Cor</span>
@@ -418,11 +484,22 @@ export const NewOsModal: React.FC<NewOsModalProps> = ({
               <input
                 type="tel"
                 inputMode="numeric"
+                maxLength={15}
                 placeholder={phonePlaceholder}
                 value={whatsapp}
-                onChange={(e) => setWhatsapp(e.target.value)}
-                className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[var(--color-green)] focus:outline-none"
+                onChange={(e) => {
+                  setWhatsapp(formatPhoneBR(e.target.value));
+                  if (phoneError) setPhoneError('');
+                }}
+                className={`w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:outline-none ${
+                  phoneError ? 'border-light-error focus:border-light-error' : 'border-[var(--border-color)] focus:border-[var(--color-green)]'
+                }`}
               />
+              {phoneError && (
+                <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                  {phoneError}
+                </span>
+              )}
             </label>
           </div>
 
@@ -550,7 +627,8 @@ export const NewOsModal: React.FC<NewOsModalProps> = ({
             setCustomerSearch('');
             setSelectedCustomerId(created.id);
             setCliente(created.nome);
-            setWhatsapp(created.whatsapp);
+            setWhatsapp(formatPhoneBR(created.whatsapp));
+            setPhoneError('');
             setCpfCnpj(created.cpfCnpj || '');
             setPin(created.pin || '1234');
             const matchedVehicle =

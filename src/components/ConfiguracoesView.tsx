@@ -6,6 +6,12 @@ import {
   formatWorkshopFullAddress,
   normalizeOperatingHours,
 } from '../utils/format';
+import {
+  formatPhoneBR,
+  isValidPhoneBR,
+  PHONE_ERROR_MESSAGE,
+  PHONE_PLACEHOLDER,
+} from '../utils/formatters';
 import { convertImageToWebP } from '../utils/imageUtils';
 import { Icon } from './Icon';
 
@@ -33,6 +39,7 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
   const [isOptimizingLogo, setIsOptimizingLogo] = useState(false);
   const [isOptimizingWatermark, setIsOptimizingWatermark] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,6 +49,11 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) return;
+    setPhoneError('');
+    if (draftSettings.telefone.trim() && !isValidPhoneBR(draftSettings.telefone)) {
+      setPhoneError(PHONE_ERROR_MESSAGE);
+      return;
+    }
     setIsSaving(true);
     setImageError(null);
     try {
@@ -370,12 +382,28 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
                 <label className="flex flex-col gap-1.5">
                   <span className="font-label text-label-md text-[var(--text-primary)]">Telefone / WhatsApp</span>
                   <input
-                    type="text"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={15}
                     required
+                    placeholder={PHONE_PLACEHOLDER}
                     value={draftSettings.telefone}
-                    onChange={(e) => setDraftSettings({ ...draftSettings, telefone: e.target.value })}
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-mono text-mono-md focus:border-[var(--color-green)] focus:outline-none"
+                    onChange={(e) => {
+                      setDraftSettings({
+                        ...draftSettings,
+                        telefone: formatPhoneBR(e.target.value),
+                      });
+                      if (phoneError) setPhoneError('');
+                    }}
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] font-mono text-mono-md focus:outline-none ${
+                      phoneError ? 'border-light-error focus:border-light-error' : 'border-[var(--border-color)] focus:border-[var(--color-green)]'
+                    }`}
                   />
+                  {phoneError && (
+                    <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                      {phoneError}
+                    </span>
+                  )}
                 </label>
 
                 <label className="flex flex-col gap-1.5">

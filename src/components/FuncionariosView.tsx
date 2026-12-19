@@ -14,6 +14,12 @@ import {
   EmployeeStatus,
   UserPermissions,
 } from '../types';
+import {
+  formatPhoneBR,
+  isValidPhoneBR,
+  PHONE_ERROR_MESSAGE,
+  PHONE_PLACEHOLDER,
+} from '../utils/formatters';
 import { Icon } from './Icon';
 
 interface FuncionariosViewProps {
@@ -215,6 +221,10 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
     e.preventDefault();
     if (savingForm) return;
     setFormError(null);
+    if (telefone.trim() && !isValidPhoneBR(telefone)) {
+      setFormError(PHONE_ERROR_MESSAGE);
+      return;
+    }
     setSavingForm(true);
     try {
       const nextPermissoes =
@@ -229,7 +239,7 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
         nome,
         cargo,
         email,
-        telefone,
+        telefone: telefone.trim() ? formatPhoneBR(telefone) : '',
         senhaProvisoria: senhaProvisoria.trim() || undefined,
         status,
         permissoes: nextPermissoes,
@@ -728,9 +738,10 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
                   <input
                     type="tel"
                     inputMode="numeric"
+                    maxLength={15}
                     value={telefone}
-                    onChange={(e) => setTelefone(e.target.value)}
-                    placeholder="(73) 99999-9999"
+                    onChange={(e) => setTelefone(formatPhoneBR(e.target.value))}
+                    placeholder={PHONE_PLACEHOLDER}
                     className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[#0052CC] focus:outline-none"
                   />
                 </label>

@@ -15,6 +15,23 @@ import {
   normalizeDigits,
   normalizePlate,
 } from '../utils/format';
+import {
+  displayPlateBR,
+  formatPhoneBR,
+  formatPlateBR,
+  formatVehicleYear,
+  isValidPhoneBR,
+  isValidPlateBR,
+  isValidVehicleYear,
+  normalizePlateForDB,
+  normalizeVehicleModel,
+  PHONE_ERROR_MESSAGE,
+  PHONE_PLACEHOLDER,
+  PLATE_ERROR_MESSAGE,
+  PLATE_PLACEHOLDER,
+  YEAR_ERROR_MESSAGE,
+  YEAR_PLACEHOLDER,
+} from '../utils/formatters';
 import { Icon } from './Icon';
 
 interface CadastrosViewProps {
@@ -51,6 +68,10 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
   const [cliPin, setCliPin] = useState('1234');
   const [cliCpf, setCliCpf] = useState('');
   const [cliVeiculos, setCliVeiculos] = useState<Vehicle[]>([]);
+  const [cliWhatsappError, setCliWhatsappError] = useState('');
+  const [cliVehicleErrors, setCliVehicleErrors] = useState<
+    Record<string, { placa?: string; ano?: string }>
+  >({});
 
   // Histórico Modal State (por Cliente ou Placa específica)
   const [historyCustomer, setHistoryCustomer] = useState<Customer | null>(null);
@@ -86,23 +107,39 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
   const filteredCustomers = useMemo(() => {
     const q = searchQuery.trim().toUpperCase();
     const qDigits = searchQuery.replace(/\D/g, '');
+    const qPlate = normalizePlateForDB(q);
     if (!q) return customers;
     return customers.filter((c) => {
-      const plates = c.veiculos.map((v) => `${v.placa} ${v.modelo}`).join(' ').toUpperCase();
+      const plates = c.veiculos.map((v) => `${v.placa} ${displayPlateBR(v.placa)} ${v.modelo}`).join(' ').toUpperCase();
       const hay = `${c.nome} ${c.whatsapp} ${c.cpfCnpj || ''} ${plates}`.toUpperCase();
-      return hay.includes(q) || (qDigits !== '' && c.whatsapp.replace(/\D/g, '').includes(qDigits));
+      const plateMatch =
+        qPlate.length >= 2 &&
+        c.veiculos.some((v) => normalizePlateForDB(v.placa).includes(qPlate));
+      return (
+        hay.includes(q) ||
+        plateMatch ||
+        (qDigits !== '' && c.whatsapp.replace(/\D/g, '').includes(qDigits))
+      );
     });
   }, [customers, searchQuery]);
 
   const openCustomerDrawer = (customer?: Customer) => {
     if (!canEdit) return;
+    setCliWhatsappError('');
+    setCliVehicleErrors({});
     if (customer) {
       setEditingCustomerId(customer.id);
       setCliNome(customer.nome);
-      setCliWhatsapp(customer.whatsapp);
+      setCliWhatsapp(formatPhoneBR(customer.whatsapp));
       setCliPin(customer.pin || '1234');
       setCliCpf(customer.cpfCnpj || '');
-      setCliVeiculos(customer.veiculos.map((v) => ({ ...v })));
+      setCliVeiculos(
+        customer.veiculos.map((v) => ({
+          ...v,
+          placa: formatPlateBR(v.placa),
+          ano: v.ano && v.ano !== '-' ? formatVehicleYear(v.ano) : '',
+        }))
+      );
     } else {
       setEditingCustomerId(null);
       setCliNome('');
@@ -119,16 +156,47 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
   const handleSaveCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) return;
-    if (!cliNome.trim() || !cliWhatsapp.trim()) return;
+    setCliWhatsappError('');
+    setCliVehicleErrors({});
+
+    let hasError = false;
+    if (!isValidPhoneBR(cliWhatsapp)) {
+      setCliWhatsappError(PHONE_ERROR_MESSAGE);
+      hasError = true;
+    }
+
+    const vErrors: Record<string, { placa?: string; ano?: string }> = {};
+    cliVeiculos.forEach((v) => {
+      const hasAny = Boolean(v.placa.trim() || v.modelo.trim());
+      if (!hasAny) return;
+      if (!isValidPlateBR(v.placa)) {
+        vErrors[v.id] = { ...(vErrors[v.id] || {}), placa: PLATE_ERROR_MESSAGE };
+        hasError = true;
+      }
+      if (!isValidVehicleYear(v.ano)) {
+        vErrors[v.id] = { ...(vErrors[v.id] || {}), ano: YEAR_ERROR_MESSAGE };
+        hasError = true;
+      }
+    });
+    if (Object.keys(vErrors).length > 0) {
+      setCliVehicleErrors(vErrors);
+    }
+    if (hasError || !cliNome.trim()) return;
+
     const cleanPin = cliPin.replace(/\D/g, '').slice(0, 4).padEnd(4, '0');
     const validVehicles = cliVeiculos
       .filter((v) => v.placa.trim() || v.modelo.trim())
-      .map((v) => ({ ...v, placa: v.placa.trim().toUpperCase() }));
+      .map((v) => ({
+        ...v,
+        placa: normalizePlateForDB(v.placa),
+        modelo: normalizeVehicleModel(v.modelo),
+        ano: v.ano.trim() || '-',
+      }));
 
     await onUpsertCustomer({
       id: editingCustomerId || `cli-${Date.now()}`,
       nome: cliNome.trim(),
-      whatsapp: cliWhatsapp.trim(),
+      whatsapp: formatPhoneBR(cliWhatsapp),
       pin: cleanPin,
       cpfCnpj: cliCpf.trim() || undefined,
       ultimaVisita: formatDateBR(getTodaySP()),
@@ -282,7 +350,7 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
                                   className="text-left inline-flex items-center gap-gutter-xs font-body text-body-md text-[var(--text-primary)] hover:text-[var(--color-green-bright)] transition-colors"
                                 >
                                   <span className="font-mono text-mono-md px-gutter-xs py-0.5 rounded bg-[var(--bg-primary)] border border-[var(--border-color)]">
-                                    {v.placa}
+                                    {displayPlateBR(v.placa)}
                                   </span>
                                   <span>
                                     {v.modelo} {v.ano}{' '}
@@ -434,7 +502,7 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
               </button>
             </header>
 
-            <form onSubmit={handleSaveCustomer} className="flex flex-col gap-gutter-md">
+            <form onSubmit={handleSaveCustomer} className="flex flex-col gap-gutter-md" noValidate>
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-[var(--text-primary)]">
                   Nome Completo
@@ -456,11 +524,24 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
                     type="tel"
                     required
                     inputMode="numeric"
+                    maxLength={15}
                     value={cliWhatsapp}
-                    onChange={(e) => setCliWhatsapp(e.target.value)}
-                    placeholder="(73) 99999-9999"
-                    className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[var(--color-green)] focus:outline-none"
+                    onChange={(e) => {
+                      setCliWhatsapp(formatPhoneBR(e.target.value));
+                      if (cliWhatsappError) setCliWhatsappError('');
+                    }}
+                    placeholder={PHONE_PLACEHOLDER}
+                    className={`w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:outline-none ${
+                      cliWhatsappError
+                        ? 'border-light-error focus:border-light-error'
+                        : 'border-[var(--border-color)] focus:border-[var(--color-green)]'
+                    }`}
                   />
+                  {cliWhatsappError && (
+                    <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                      {cliWhatsappError}
+                    </span>
+                  )}
                 </label>
 
                 <label className="flex flex-col gap-gutter-xs">
@@ -517,22 +598,37 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
                     </div>
                     <label className="flex flex-col gap-gutter-xs">
                       <span className="font-label text-label-md text-[var(--text-primary)]">
-                        Placa (Mercosul)
+                        Placa (Mercosul / Antiga)
                       </span>
                       <input
                         type="text"
                         required
+                        maxLength={8}
                         value={v.placa}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const formatted = formatPlateBR(e.target.value);
                           setCliVeiculos((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, placa: e.target.value.toUpperCase() } : item
-                            )
-                          )
-                        }
-                        placeholder="ABC-1D23"
-                        className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md border border-[var(--border-color)] font-mono text-mono-md uppercase bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:border-[var(--color-green)] focus:outline-none"
+                            prev.map((item, i) => (i === idx ? { ...item, placa: formatted } : item))
+                          );
+                          if (cliVehicleErrors[v.id]?.placa) {
+                            setCliVehicleErrors((prev) => ({
+                              ...prev,
+                              [v.id]: { ...prev[v.id], placa: undefined },
+                            }));
+                          }
+                        }}
+                        placeholder={PLATE_PLACEHOLDER}
+                        className={`w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md border font-mono text-mono-md uppercase bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none ${
+                          cliVehicleErrors[v.id]?.placa
+                            ? 'border-light-error focus:border-light-error'
+                            : 'border-[var(--border-color)] focus:border-[var(--color-green)]'
+                        }`}
                       />
+                      {cliVehicleErrors[v.id]?.placa && (
+                        <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                          {cliVehicleErrors[v.id]?.placa}
+                        </span>
+                      )}
                     </label>
                     <label className="flex flex-col gap-gutter-xs">
                       <span className="font-label text-label-md text-[var(--text-primary)]">
@@ -559,17 +655,34 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
                         <input
                           type="text"
                           inputMode="numeric"
+                          maxLength={9}
                           value={v.ano}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const formatted = formatVehicleYear(e.target.value);
                             setCliVeiculos((prev) =>
                               prev.map((item, i) =>
-                                i === idx ? { ...item, ano: e.target.value } : item
+                                i === idx ? { ...item, ano: formatted } : item
                               )
-                            )
-                          }
-                          placeholder="2022"
-                          className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md border border-[var(--border-color)] font-mono text-mono-md bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-green)] focus:outline-none"
+                            );
+                            if (cliVehicleErrors[v.id]?.ano) {
+                              setCliVehicleErrors((prev) => ({
+                                ...prev,
+                                [v.id]: { ...prev[v.id], ano: undefined },
+                              }));
+                            }
+                          }}
+                          placeholder={YEAR_PLACEHOLDER}
+                          className={`w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md border font-mono text-mono-md bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none ${
+                            cliVehicleErrors[v.id]?.ano
+                              ? 'border-light-error focus:border-light-error'
+                              : 'border-[var(--border-color)] focus:border-[var(--color-green)]'
+                          }`}
                         />
+                        {cliVehicleErrors[v.id]?.ano && (
+                          <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                            {cliVehicleErrors[v.id]?.ano}
+                          </span>
+                        )}
                       </label>
                       <label className="flex flex-col gap-gutter-xs">
                         <span className="font-label text-label-md text-[var(--text-primary)]">Cor</span>
@@ -675,7 +788,7 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
                         : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    {v.placa}
+                    {displayPlateBR(v.placa)}
                   </button>
                 ))}
               </div>
@@ -700,7 +813,7 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
                             OS #{os.number}
                           </span>
                           <span className="font-mono text-mono-md text-[var(--text-primary)]">
-                            {os.placa}
+                            {displayPlateBR(os.placa)}
                           </span>
                           <span className="font-body text-body-md text-[var(--text-secondary)]">
                             {formatDateBR(os.dataEntrada)}

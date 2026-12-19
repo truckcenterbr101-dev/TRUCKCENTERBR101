@@ -18,6 +18,22 @@ import {
   WorkshopSettings,
 } from '../types';
 import { formatBRL, formatDateBR, getOsTotals, getTodaySP, normalizeDigits } from '../utils/format';
+import {
+  formatPhoneBR,
+  formatPlateBR,
+  formatVehicleYear,
+  isValidPhoneBR,
+  isValidPlateBR,
+  isValidVehicleYear,
+  normalizePlateForDB,
+  normalizeVehicleModel,
+  PHONE_ERROR_MESSAGE,
+  PHONE_PLACEHOLDER,
+  PLATE_ERROR_MESSAGE,
+  PLATE_PLACEHOLDER,
+  YEAR_ERROR_MESSAGE,
+  YEAR_PLACEHOLDER,
+} from '../utils/formatters';
 import { CashierSettleModal } from './CashierSettleModal';
 import { Icon } from './Icon';
 
@@ -84,7 +100,15 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
     return active.length > 0 ? active : DEFAULT_PAYMENT_METHODS;
   }, [paymentMethods]);
 
-  const [draft, setDraft] = useState<ServiceOrder>(order);
+  const [draft, setDraft] = useState<ServiceOrder>({
+    ...order,
+    placa: formatPlateBR(order.placa),
+    whatsapp: formatPhoneBR(order.whatsapp),
+    ano: order.ano && order.ano !== '-' ? formatVehicleYear(order.ano) : '',
+  });
+  const [plateError, setPlateError] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [yearError, setYearError] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [selectedCatalogServiceId, setSelectedCatalogServiceId] = useState<string>(
@@ -95,7 +119,15 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
   const [cashierModalOpen, setCashierModalOpen] = useState(false);
 
   useEffect(() => {
-    setDraft(order);
+    setDraft({
+      ...order,
+      placa: formatPlateBR(order.placa),
+      whatsapp: formatPhoneBR(order.whatsapp),
+      ano: order.ano && order.ano !== '-' ? formatVehicleYear(order.ano) : '',
+    });
+    setPlateError('');
+    setPhoneError('');
+    setYearError('');
   }, [order]);
 
   useEffect(() => {
@@ -237,7 +269,33 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
 
   const handleSave = async () => {
     if (!canEdit) return;
-    const syncedDraft: ServiceOrder = { ...draft, lancadoNoCaixa: isInCashier };
+    setPlateError('');
+    setPhoneError('');
+    setYearError('');
+
+    let hasError = false;
+    if (!isValidPlateBR(draft.placa)) {
+      setPlateError(PLATE_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (!isValidPhoneBR(draft.whatsapp)) {
+      setPhoneError(PHONE_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (!isValidVehicleYear(draft.ano)) {
+      setYearError(YEAR_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (hasError) return;
+
+    const syncedDraft: ServiceOrder = {
+      ...draft,
+      placa: normalizePlateForDB(draft.placa),
+      modelo: normalizeVehicleModel(draft.modelo),
+      whatsapp: formatPhoneBR(draft.whatsapp),
+      ano: draft.ano.trim() || '-',
+      lancadoNoCaixa: isInCashier,
+    };
     await onSave(syncedDraft);
     if (onSaveSuccess) {
       onSaveSuccess();
@@ -702,14 +760,28 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
           >
             <label className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-md text-[var(--text-primary)]">
-                Placa (Mercosul)
+                Placa (Mercosul / Antiga)
               </span>
               <input
                 type="text"
+                maxLength={8}
+                placeholder={PLATE_PLACEHOLDER}
                 value={draft.placa}
-                onChange={(e) => setDraft({ ...draft, placa: e.target.value.toUpperCase() })}
-                className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-mono text-mono-md uppercase focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-green)]/20 focus:outline-none"
+                onChange={(e) => {
+                  setDraft({ ...draft, placa: formatPlateBR(e.target.value) });
+                  if (plateError) setPlateError('');
+                }}
+                className={`w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] font-mono text-mono-md uppercase focus:ring-2 focus:outline-none ${
+                  plateError
+                    ? 'border-light-error focus:border-light-error focus:ring-light-error/20'
+                    : 'border-[var(--border-color)] focus:border-[var(--color-green)] focus:ring-[var(--color-green)]/20'
+                }`}
               />
+              {plateError && (
+                <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                  {plateError}
+                </span>
+              )}
             </label>
 
             <label className="flex flex-col gap-gutter-xs">
@@ -727,10 +799,24 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
               <input
                 type="text"
                 inputMode="numeric"
+                maxLength={9}
+                placeholder={YEAR_PLACEHOLDER}
                 value={draft.ano}
-                onChange={(e) => setDraft({ ...draft, ano: e.target.value })}
-                className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-mono text-mono-md tabular-nums focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-green)]/20 focus:outline-none"
+                onChange={(e) => {
+                  setDraft({ ...draft, ano: formatVehicleYear(e.target.value) });
+                  if (yearError) setYearError('');
+                }}
+                className={`w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] font-mono text-mono-md tabular-nums focus:ring-2 focus:outline-none ${
+                  yearError
+                    ? 'border-light-error focus:border-light-error focus:ring-light-error/20'
+                    : 'border-[var(--border-color)] focus:border-[var(--color-green)] focus:ring-[var(--color-green)]/20'
+                }`}
               />
+              {yearError && (
+                <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                  {yearError}
+                </span>
+              )}
             </label>
 
             <label className="flex flex-col gap-gutter-xs">
@@ -779,11 +865,25 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
                 <input
                   type="tel"
                   inputMode="numeric"
+                  maxLength={15}
+                  placeholder={PHONE_PLACEHOLDER}
                   value={draft.whatsapp}
-                  onChange={(e) => setDraft({ ...draft, whatsapp: e.target.value })}
-                  className="w-full min-h-[44px] pl-10 pr-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-body text-body-md focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-green)]/20 focus:outline-none"
+                  onChange={(e) => {
+                    setDraft({ ...draft, whatsapp: formatPhoneBR(e.target.value) });
+                    if (phoneError) setPhoneError('');
+                  }}
+                  className={`w-full min-h-[44px] pl-10 pr-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] font-body text-body-md focus:ring-2 focus:outline-none ${
+                    phoneError
+                      ? 'border-light-error focus:border-light-error focus:ring-light-error/20'
+                      : 'border-[var(--border-color)] focus:border-[var(--color-green)] focus:ring-[var(--color-green)]/20'
+                  }`}
                 />
               </div>
+              {phoneError && (
+                <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                  {phoneError}
+                </span>
+              )}
             </label>
 
             <label className="flex flex-col gap-gutter-xs">

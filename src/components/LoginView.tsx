@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { oficinaService } from '../services/oficinaService';
 import { WorkshopSettings } from '../types';
+import {
+  formatPhoneBR,
+  isValidPhoneBR,
+  PHONE_ERROR_MESSAGE,
+  PHONE_PLACEHOLDER,
+} from '../utils/formatters';
 import { Icon } from './Icon';
 
 interface LoginViewProps {
@@ -42,10 +48,19 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (needsBootstrap && telefone.trim() && !isValidPhoneBR(telefone)) {
+      setError(PHONE_ERROR_MESSAGE);
+      return;
+    }
     setIsSubmitting(true);
     try {
       const result = needsBootstrap
-        ? await oficinaService.bootstrapFirstAdmin({ nome, email, telefone, password })
+        ? await oficinaService.bootstrapFirstAdmin({
+            nome,
+            email,
+            telefone: telefone.trim() ? formatPhoneBR(telefone) : '',
+            password,
+          })
         : await oficinaService.authenticateAdmin(email, password);
       if (!result.ok) {
         setError(result.error || 'Falha na autenticação.');
@@ -135,9 +150,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     <input
                       id="admin-phone"
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={15}
                       value={telefone}
-                      onChange={(e) => setTelefone(e.target.value)}
-                      placeholder="(00) 00000-0000"
+                      onChange={(e) => setTelefone(formatPhoneBR(e.target.value))}
+                      placeholder={PHONE_PLACEHOLDER}
                       className="w-full min-h-[48px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-green)]/25 focus:outline-none"
                     />
                   </div>

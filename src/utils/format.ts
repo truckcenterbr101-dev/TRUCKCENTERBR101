@@ -172,10 +172,8 @@ export function slugifyFilename(value: string, fallback = 'oficina'): string {
   return cleaned || fallback;
 }
 
-export function getPhonePlaceholderFromSettings(phone?: string): string {
-  const digits = normalizeDigits(phone || '');
-  const ddd = digits.length >= 2 ? digits.slice(0, 2) : '00';
-  return `(${ddd}) 99999-9999`;
+export function getPhonePlaceholderFromSettings(_phone?: string): string {
+  return '(31) 99999-9999';
 }
 
 export const APP_MIN_OPERATING_TIME = '08:00';

@@ -617,11 +617,19 @@ export function createInMemoryOficinaService(
     },
 
     async upsertCustomer(customer: Customer): Promise<WorkshopState> {
+      const normalized: Customer = {
+        ...clone(customer),
+        id: customer.id || nextId('cus'),
+        veiculos: (customer.veiculos || []).map((v) => ({
+          ...v,
+          placa: normalizePlate(v.placa),
+        })),
+      };
       const idx = state.customers.findIndex((c) => c.id === customer.id);
       if (idx >= 0) {
-        state.customers[idx] = clone(customer);
+        state.customers[idx] = normalized;
       } else {
-        state.customers.unshift({ ...clone(customer), id: customer.id || nextId('cus') });
+        state.customers.unshift(normalized);
       }
       return snapshot();
     },

@@ -1,6 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { Customer, WorkshopSettings } from '../types';
 import { getPhonePlaceholderFromSettings } from '../utils/format';
+import {
+  formatPhoneBR,
+  formatPlateBR,
+  formatVehicleYear,
+  isValidPhoneBR,
+  isValidPlateBR,
+  isValidVehicleYear,
+  normalizePlateForDB,
+  normalizeVehicleModel,
+  PHONE_ERROR_MESSAGE,
+  PHONE_PLACEHOLDER,
+  PLATE_ERROR_MESSAGE,
+  PLATE_PLACEHOLDER,
+  YEAR_ERROR_MESSAGE,
+  YEAR_PLACEHOLDER,
+} from '../utils/formatters';
 import { Icon } from './Icon';
 
 export interface QuickCustomerPayload {
@@ -38,6 +54,9 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
   const [ano, setAno] = useState('2022');
   const [cor, setCor] = useState('');
   const [saving, setSaving] = useState(false);
+  const [phoneError, setPhoneError] = useState('');
+  const [plateError, setPlateError] = useState('');
+  const [yearError, setYearError] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -50,28 +69,50 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
     setAno('2022');
     setCor('');
     setSaving(false);
+    setPhoneError('');
+    setPlateError('');
+    setYearError('');
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const phonePlaceholder = getPhonePlaceholderFromSettings(settings.telefone);
+  const phonePlaceholder = PHONE_PLACEHOLDER || getPhonePlaceholderFromSettings(settings.telefone);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (saving) return;
-    if (!nome.trim() || !whatsapp.trim() || !placa.trim() || !modelo.trim()) return;
+
+    setPhoneError('');
+    setPlateError('');
+    setYearError('');
+
+    let hasError = false;
+    if (!isValidPhoneBR(whatsapp)) {
+      setPhoneError(PHONE_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (!isValidPlateBR(placa)) {
+      setPlateError(PLATE_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (!isValidVehicleYear(ano)) {
+      setYearError(YEAR_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (hasError) return;
+    if (!nome.trim() || !modelo.trim()) return;
 
     setSaving(true);
     try {
-      const submittedPlate = placa.trim().toUpperCase();
+      const submittedPlate = normalizePlateForDB(placa);
       const created = await onSaveCustomer({
         nome: nome.trim(),
-        whatsapp: whatsapp.trim(),
+        whatsapp: formatPhoneBR(whatsapp),
         cpfCnpj: cpfCnpj.trim() || undefined,
         pin: pin.replace(/\D/g, '').slice(0, 4).padEnd(4, '0'),
         placa: submittedPlate,
-        modelo: modelo.trim(),
+        modelo: normalizeVehicleModel(modelo),
         ano: ano.trim() || '2022',
         cor: cor.trim() || undefined,
       });
@@ -120,7 +161,7 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
           </button>
         </header>
 
-        <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4" noValidate>
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-md text-[#F4F7F9]">Nome Completo</span>
             <input
@@ -141,11 +182,22 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
                 type="tel"
                 required
                 inputMode="numeric"
+                maxLength={15}
                 value={whatsapp}
-                onChange={(e) => setWhatsapp(e.target.value)}
+                onChange={(e) => {
+                  setWhatsapp(formatPhoneBR(e.target.value));
+                  if (phoneError) setPhoneError('');
+                }}
                 placeholder={phonePlaceholder}
-                className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[#18B818] focus:outline-none"
+                className={`w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:outline-none ${
+                  phoneError ? 'border-light-error focus:border-light-error' : 'border-[#1D3549] focus:border-[#18B818]'
+                }`}
               />
+              {phoneError && (
+                <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                  {phoneError}
+                </span>
+              )}
             </label>
 
             <label className="flex flex-col gap-1">
@@ -181,16 +233,26 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-md text-[#F4F7F9]">Placa (Mercosul)</span>
+                <span className="font-label text-label-md text-[#F4F7F9]">Placa (Mercosul / Antiga)</span>
                 <input
                   type="text"
                   required
                   maxLength={8}
                   value={placa}
-                  onChange={(e) => setPlaca(e.target.value.toUpperCase())}
-                  placeholder="ABC-1D23"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0D1E2D] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-mono text-mono-md uppercase focus:border-[#18B818] focus:outline-none"
+                  onChange={(e) => {
+                    setPlaca(formatPlateBR(e.target.value));
+                    if (plateError) setPlateError('');
+                  }}
+                  placeholder={PLATE_PLACEHOLDER}
+                  className={`w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0D1E2D] border text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-mono text-mono-md uppercase focus:outline-none ${
+                    plateError ? 'border-light-error focus:border-light-error' : 'border-[#1D3549] focus:border-[#18B818]'
+                  }`}
                 />
+                {plateError && (
+                  <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                    {plateError}
+                  </span>
+                )}
               </label>
 
               <label className="flex flex-col gap-1">
@@ -212,11 +274,22 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
                 <input
                   type="text"
                   inputMode="numeric"
+                  maxLength={9}
                   value={ano}
-                  onChange={(e) => setAno(e.target.value)}
-                  placeholder="2022"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0D1E2D] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-mono text-mono-md focus:border-[#18B818] focus:outline-none"
+                  onChange={(e) => {
+                    setAno(formatVehicleYear(e.target.value));
+                    if (yearError) setYearError('');
+                  }}
+                  placeholder={YEAR_PLACEHOLDER}
+                  className={`w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0D1E2D] border text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-mono text-mono-md focus:outline-none ${
+                    yearError ? 'border-light-error focus:border-light-error' : 'border-[#1D3549] focus:border-[#18B818]'
+                  }`}
                 />
+                {yearError && (
+                  <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                    {yearError}
+                  </span>
+                )}
               </label>
 
               <label className="flex flex-col gap-1">

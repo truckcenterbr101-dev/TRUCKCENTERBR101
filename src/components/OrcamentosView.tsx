@@ -20,6 +20,23 @@ import {
   normalizeDigits,
   normalizePlate,
 } from '../utils/format';
+import {
+  displayPlateBR,
+  formatPhoneBR,
+  formatPlateBR,
+  formatVehicleYear,
+  isValidPhoneBR,
+  isValidPlateBR,
+  isValidVehicleYear,
+  normalizePlateForDB,
+  normalizeVehicleModel,
+  PHONE_ERROR_MESSAGE,
+  PHONE_PLACEHOLDER,
+  PLATE_ERROR_MESSAGE,
+  PLATE_PLACEHOLDER,
+  YEAR_ERROR_MESSAGE,
+  YEAR_PLACEHOLDER,
+} from '../utils/formatters';
 import { Icon } from './Icon';
 import { QuickCustomerModal, QuickCustomerPayload } from './QuickCustomerModal';
 
@@ -86,7 +103,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
   const canViewPatio = permissions.patio.visualizar;
 
   const todaySP = getTodaySP();
-  const phonePlaceholder = getPhonePlaceholderFromSettings(settings.telefone);
+  const phonePlaceholder = PHONE_PLACEHOLDER || getPhonePlaceholderFromSettings(settings.telefone);
   const defaultValidadeDias = Math.max(1, Number(settings.validadeOrcamentoDias) || 7);
 
   const [statusFilter, setStatusFilter] = useState<BudgetFilterKey>('all');
@@ -113,6 +130,9 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
   const [placa, setPlaca] = useState('');
   const [modelo, setModelo] = useState('');
   const [ano, setAno] = useState('2022');
+  const [phoneError, setPhoneError] = useState('');
+  const [plateError, setPlateError] = useState('');
+  const [yearError, setYearError] = useState('');
   const [cor, setCor] = useState('');
   const [km, setKm] = useState('');
   const [dataCriacao, setDataCriacao] = useState(todaySP);
@@ -160,6 +180,9 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
     setPecas([]);
     setMao([]);
     setSelectedCatalogServiceId(services[0]?.id || '');
+    setPhoneError('');
+    setPlateError('');
+    setYearError('');
   };
 
   const openNewBudgetModal = () => {
@@ -201,12 +224,15 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
     }
 
     setCliente(budget.cliente);
-    setWhatsapp(budget.whatsapp);
+    setWhatsapp(formatPhoneBR(budget.whatsapp));
     setCpfCnpj(budget.cpfCnpj || '');
     setPin(budget.pin || '1234');
-    setPlaca(budget.placa);
+    setPlaca(formatPlateBR(budget.placa));
     setModelo(budget.modelo);
-    setAno(budget.ano);
+    setAno(budget.ano && budget.ano !== '-' ? formatVehicleYear(budget.ano) : '');
+    setPhoneError('');
+    setPlateError('');
+    setYearError('');
     setCor(budget.cor || '');
     setKm(budget.km || '');
     setDataCriacao(budget.dataCriacao);
@@ -304,6 +330,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
   );
 
   const applyVehicleFields = (veh?: Customer['veiculos'][number]) => {
+    setPlateError('');
+    setYearError('');
     if (!veh) {
       setPlaca('');
       setModelo('');
@@ -311,9 +339,9 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
       setCor('');
       return;
     }
-    setPlaca(veh.placa);
+    setPlaca(formatPlateBR(veh.placa));
     setModelo(veh.modelo);
-    setAno(veh.ano && veh.ano !== '-' ? veh.ano : '');
+    setAno(veh.ano && veh.ano !== '-' ? formatVehicleYear(veh.ano) : '');
     setCor(veh.cor && veh.cor !== '-' ? veh.cor : '');
   };
 
@@ -333,7 +361,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
     const found = customers.find((c) => c.id === val);
     if (found) {
       setCliente(found.nome);
-      setWhatsapp(found.whatsapp);
+      setWhatsapp(formatPhoneBR(found.whatsapp));
+      setPhoneError('');
       setCpfCnpj(found.cpfCnpj || '');
       setPin(found.pin || '1234');
       if (found.veiculos.length > 0) {
@@ -424,7 +453,28 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
 
   const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cliente.trim() || !placa.trim() || !modelo.trim() || saving) return;
+    if (saving) return;
+
+    setPhoneError('');
+    setPlateError('');
+    setYearError('');
+
+    let hasError = false;
+    if (!isValidPhoneBR(whatsapp)) {
+      setPhoneError(PHONE_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (!isValidPlateBR(placa)) {
+      setPlateError(PLATE_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (!isValidVehicleYear(ano)) {
+      setYearError(YEAR_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (hasError) return;
+
+    if (!cliente.trim() || !modelo.trim()) return;
 
     const resolvedDesc =
       descricao.trim() ||
@@ -434,15 +484,16 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
 
     setSaving(true);
     try {
+      const normalizedPlate = normalizePlateForDB(placa);
       const saved = await onUpsertBudget({
         id: editingBudget?.id,
         number: editingBudget?.number,
         cliente: cliente.trim(),
-        whatsapp: whatsapp.trim(),
+        whatsapp: formatPhoneBR(whatsapp),
         cpfCnpj: cpfCnpj.trim() || undefined,
         pin: pin.replace(/\D/g, '').slice(0, 4) || '1234',
-        placa: placa.trim().toUpperCase(),
-        modelo: modelo.trim(),
+        placa: normalizedPlate,
+        modelo: normalizeVehicleModel(modelo),
         ano: ano.trim() || '2022',
         cor: cor.trim() || undefined,
         km: km.trim() || undefined,
@@ -462,8 +513,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
       setEditingBudget(null);
       setFeedback({
         text: editingBudget
-          ? `Orçamento ORC #${saved.number} (${saved.placa}) atualizado com sucesso.`
-          : `Orçamento ORC #${saved.number} criado para ${saved.cliente} (${saved.placa}).`,
+          ? `Orçamento ORC #${saved.number} (${displayPlateBR(saved.placa)}) atualizado com sucesso.`
+          : `Orçamento ORC #${saved.number} criado para ${saved.cliente} (${displayPlateBR(saved.placa)}).`,
       });
     } finally {
       setSaving(false);
@@ -1067,7 +1118,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
               </button>
             </header>
 
-            <form onSubmit={handleSaveBudget} className="p-5 flex flex-col gap-5">
+            <form onSubmit={handleSaveBudget} className="p-5 flex flex-col gap-5" noValidate>
               {/* Seletor Inteligente de Cliente com Botão + */}
               <div className="rounded-md bg-[#06111A] border border-[#1D3549] p-4 flex flex-col gap-3">
                 <span className="font-label text-label-md text-[#93C5FD]">
@@ -1171,23 +1222,44 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                   <input
                     type="tel"
                     inputMode="numeric"
+                    maxLength={15}
                     placeholder={phonePlaceholder}
                     value={whatsapp}
-                    onChange={(e) => setWhatsapp(e.target.value)}
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] font-body text-body-md focus:border-[#18B818] focus:outline-none"
+                    onChange={(e) => {
+                      setWhatsapp(formatPhoneBR(e.target.value));
+                      if (phoneError) setPhoneError('');
+                    }}
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border text-[#F4F7F9] font-body text-body-md focus:outline-none ${
+                      phoneError ? 'border-light-error focus:border-light-error' : 'border-[#1D3549] focus:border-[#18B818]'
+                    }`}
                   />
+                  {phoneError && (
+                    <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                      {phoneError}
+                    </span>
+                  )}
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-md text-[#F4F7F9]">Placa (Mercosul)</span>
+                  <span className="font-label text-label-md text-[#F4F7F9]">Placa (Mercosul / Antiga)</span>
                   <input
                     type="text"
                     required
                     maxLength={8}
-                    placeholder="ABC-1D23"
+                    placeholder={PLATE_PLACEHOLDER}
                     value={placa}
-                    onChange={(e) => setPlaca(e.target.value.toUpperCase())}
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] font-mono text-mono-md uppercase focus:border-[#18B818] focus:outline-none"
+                    onChange={(e) => {
+                      setPlaca(formatPlateBR(e.target.value));
+                      if (plateError) setPlateError('');
+                    }}
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border text-[#F4F7F9] font-mono text-mono-md uppercase focus:outline-none ${
+                      plateError ? 'border-light-error focus:border-light-error' : 'border-[#1D3549] focus:border-[#18B818]'
+                    }`}
                   />
+                  {plateError && (
+                    <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                      {plateError}
+                    </span>
+                  )}
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-md text-[#F4F7F9]">Modelo do Veículo</span>
@@ -1208,10 +1280,22 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                   <input
                     type="text"
                     inputMode="numeric"
+                    maxLength={9}
+                    placeholder={YEAR_PLACEHOLDER}
                     value={ano}
-                    onChange={(e) => setAno(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-1.5 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] font-mono text-mono-md focus:border-[#18B818] focus:outline-none"
+                    onChange={(e) => {
+                      setAno(formatVehicleYear(e.target.value));
+                      if (yearError) setYearError('');
+                    }}
+                    className={`w-full min-h-[40px] px-3 py-1.5 rounded-md bg-[#06111A] border text-[#F4F7F9] font-mono text-mono-md focus:outline-none ${
+                      yearError ? 'border-light-error focus:border-light-error' : 'border-[#1D3549] focus:border-[#18B818]'
+                    }`}
                   />
+                  {yearError && (
+                    <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                      {yearError}
+                    </span>
+                  )}
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-[var(--text-secondary)]">Cor</span>

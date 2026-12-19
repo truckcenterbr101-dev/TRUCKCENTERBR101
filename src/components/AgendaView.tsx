@@ -20,6 +20,19 @@ import {
   normalizeOperatingHours,
   normalizePlate,
 } from '../utils/format';
+import {
+  displayPlateBR,
+  formatPhoneBR,
+  formatPlateBR,
+  isValidPhoneBR,
+  isValidPlateBR,
+  normalizePlateForDB,
+  normalizeVehicleModel,
+  PHONE_ERROR_MESSAGE,
+  PHONE_PLACEHOLDER,
+  PLATE_ERROR_MESSAGE,
+  PLATE_PLACEHOLDER,
+} from '../utils/formatters';
 import { Icon } from './Icon';
 import { QuickCustomerModal, QuickCustomerPayload } from './QuickCustomerModal';
 
@@ -138,7 +151,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   const canOpenOs = permissions.patio.abrirOs;
   const canViewPatio = permissions.patio.visualizar;
 
-  const phonePlaceholder = getPhonePlaceholderFromSettings(settings.telefone);
+  const phonePlaceholder = PHONE_PLACEHOLDER || getPhonePlaceholderFromSettings(settings.telefone);
   const todayISO = getTodaySP();
   const operatingHours = useMemo(
     () => normalizeOperatingHours(settings.horarioAbertura, settings.horarioFechamento),
@@ -178,6 +191,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [cliente, setCliente] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [plateError, setPlateError] = useState('');
   const [selectedCustomerPin, setSelectedCustomerPin] = useState<string | undefined>(undefined);
   const [vehicleEditedManually, setVehicleEditedManually] = useState(false);
   const [selectedServiceOption, setSelectedServiceOption] = useState('');
@@ -435,6 +450,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     setSelectedCustomerId(customers.length > 0 ? '' : CUSTOM_CUSTOMER_OPTION);
     setCliente('');
     setWhatsapp('');
+    setPhoneError('');
+    setPlateError('');
     setSelectedCustomerPin(undefined);
     setSelectedServiceOption(services.length > 0 ? '' : CUSTOM_SERVICE_OPTION);
     setCustomServico('');
@@ -449,8 +466,10 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     setSlotModalError(null);
     setFormDateISO(slot.dateISO);
     setTimeInput(slot.time);
-    setPlaca(slot.placa || '');
+    setPlaca(formatPlateBR(slot.placa || ''));
     setModelo(slot.modelo || '');
+    setPhoneError('');
+    setPlateError('');
     setVehicleEditedManually(true);
     setCustomerSearch('');
 
@@ -466,7 +485,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
       setSelectedCustomerId(CUSTOM_CUSTOMER_OPTION);
     }
     setCliente(slot.cliente || '');
-    setWhatsapp(slot.whatsapp || '');
+    setWhatsapp(formatPhoneBR(slot.whatsapp || ''));
     setSelectedCustomerPin(slot.pin);
 
     const matchedService = services.find(
@@ -499,12 +518,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     const found = customers.find((c) => c.id === val);
     if (found) {
       setCliente(found.nome);
-      setWhatsapp(found.whatsapp);
+      setWhatsapp(formatPhoneBR(found.whatsapp));
+      setPhoneError('');
       setSelectedCustomerPin(found.pin);
       if (!vehicleEditedManually) {
         if (found.veiculos.length > 0) {
           const primaryVehicle = found.veiculos[0];
-          setPlaca(primaryVehicle.placa);
+          setPlaca(formatPlateBR(primaryVehicle.placa));
+          setPlateError('');
           setModelo(
             primaryVehicle.ano && primaryVehicle.ano !== '-'
               ? `${primaryVehicle.modelo} ${primaryVehicle.ano}`
@@ -520,6 +541,9 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
 
   const handleSaveAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPhoneError('');
+    setPlateError('');
+
     const conflict = modalDayBusyMap.get(timeInput);
     if (conflict && (!editingSlot || conflict.id !== editingSlot.id)) {
       setSlotModalError(
@@ -530,14 +554,26 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
       return;
     }
 
+    let hasError = false;
+    if (!isValidPhoneBR(whatsapp)) {
+      setPhoneError(PHONE_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (!isValidPlateBR(placa)) {
+      setPlateError(PLATE_ERROR_MESSAGE);
+      hasError = true;
+    }
+    if (hasError) return;
+
     const resolvedServico =
       selectedServiceOption === CUSTOM_SERVICE_OPTION
         ? customServico.trim()
         : selectedServiceOption.trim();
 
-    if (!placa.trim() || !modelo.trim() || !cliente.trim() || !resolvedServico) return;
+    if (!modelo.trim() || !cliente.trim() || !resolvedServico) return;
     setSlotModalError(null);
 
+    const normalizedPlate = normalizePlateForDB(placa);
     const nextSlot: AgendaSlot = {
       id:
         editingSlot?.id ||
@@ -547,10 +583,10 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
       status: 'ocupado',
       agendaStatus: editingSlot ? formAgendaStatus : 'Agendado',
       origin: editingSlot?.origin || 'encaixe',
-      placa: placa.trim().toUpperCase(),
-      modelo: modelo.trim(),
+      placa: normalizedPlate,
+      modelo: normalizeVehicleModel(modelo),
       cliente: cliente.trim(),
-      whatsapp: whatsapp.trim(),
+      whatsapp: formatPhoneBR(whatsapp),
       pin: selectedCustomerPin,
       servico: resolvedServico,
       informacoesVeiculo: informacoesVeiculo.trim() || undefined,
@@ -567,8 +603,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     const isNewCustomer = selectedCustomerId === CUSTOM_CUSTOMER_OPTION || customers.length === 0;
     setFeedback(
       editingSlot
-        ? `Agendamento de ${nextSlot.cliente} (${nextSlot.placa}) atualizado para ${formatDateBR(formDateISO)} às ${timeInput}.`
-        : `Agendamento salvo para ${nextSlot.placa} em ${formatDateBR(formDateISO)} às ${timeInput}.${
+        ? `Agendamento de ${nextSlot.cliente} (${displayPlateBR(nextSlot.placa || '')}) atualizado para ${formatDateBR(formDateISO)} às ${timeInput}.`
+        : `Agendamento salvo para ${displayPlateBR(nextSlot.placa || '')} em ${formatDateBR(formDateISO)} às ${timeInput}.${
             isNewCustomer ? ' Cliente registrado na base.' : ''
           }`
     );
@@ -1708,7 +1744,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
               </button>
             </header>
 
-            <form onSubmit={handleSaveAppointment} className="p-5 flex flex-col gap-4">
+            <form onSubmit={handleSaveAppointment} className="p-5 flex flex-col gap-4" noValidate>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-md text-[#F4F7F9]">Data</span>
@@ -1832,29 +1868,55 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       onChange={(e) => setCliente(e.target.value)}
                       className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0D1E2D] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[#0052CC] focus:outline-none"
                     />
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      aria-label="WhatsApp"
-                      placeholder={phonePlaceholder}
-                      value={whatsapp}
-                      onChange={(e) => setWhatsapp(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0D1E2D] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[#0052CC] focus:outline-none"
-                    />
+                    <div className="flex flex-col gap-1">
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={15}
+                        aria-label="WhatsApp"
+                        placeholder={phonePlaceholder}
+                        value={whatsapp}
+                        onChange={(e) => {
+                          setWhatsapp(formatPhoneBR(e.target.value));
+                          if (phoneError) setPhoneError('');
+                        }}
+                        className={`w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0D1E2D] border text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:outline-none ${
+                          phoneError ? 'border-light-error focus:border-light-error' : 'border-[#1D3549] focus:border-[#0052CC]'
+                        }`}
+                      />
+                      {phoneError && (
+                        <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                          {phoneError}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )}
 
                 {selectedCustomerId &&
                   selectedCustomerId !== CUSTOM_CUSTOMER_OPTION && (
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      aria-label="WhatsApp"
-                      placeholder={phonePlaceholder}
-                      value={whatsapp}
-                      onChange={(e) => setWhatsapp(e.target.value)}
-                      className="w-full min-h-[40px] px-3 py-1.5 rounded-md bg-[#0D1E2D] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-body text-label-md focus:border-[#0052CC] focus:outline-none"
-                    />
+                    <div className="flex flex-col gap-1">
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={15}
+                        aria-label="WhatsApp"
+                        placeholder={phonePlaceholder}
+                        value={whatsapp}
+                        onChange={(e) => {
+                          setWhatsapp(formatPhoneBR(e.target.value));
+                          if (phoneError) setPhoneError('');
+                        }}
+                        className={`w-full min-h-[40px] px-3 py-1.5 rounded-md bg-[#0D1E2D] border text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-body text-label-md focus:outline-none ${
+                          phoneError ? 'border-light-error focus:border-light-error' : 'border-[#1D3549] focus:border-[#0052CC]'
+                        }`}
+                      />
+                      {phoneError && (
+                        <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                          {phoneError}
+                        </span>
+                      )}
+                    </div>
                   )}
               </div>
 
@@ -1870,7 +1932,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                         (item) => item.id === e.target.value
                       );
                       if (v) {
-                        setPlaca(v.placa);
+                        setPlaca(formatPlateBR(v.placa));
+                        setPlateError('');
                         setModelo(v.ano && v.ano !== '-' ? `${v.modelo} ${v.ano}` : v.modelo);
                         setVehicleEditedManually(false);
                       }
@@ -1891,19 +1954,27 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-md text-[#F4F7F9]">Placa</span>
+                  <span className="font-label text-label-md text-[#F4F7F9]">Placa (Mercosul / Antiga)</span>
                   <input
                     type="text"
                     required
                     maxLength={8}
-                    placeholder="ABC-1D23"
+                    placeholder={PLATE_PLACEHOLDER}
                     value={placa}
                     onChange={(e) => {
                       setVehicleEditedManually(true);
-                      setPlaca(e.target.value.toUpperCase());
+                      setPlaca(formatPlateBR(e.target.value));
+                      if (plateError) setPlateError('');
                     }}
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-mono text-mono-md uppercase focus:border-[#0052CC] focus:outline-none"
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-mono text-mono-md uppercase focus:outline-none ${
+                      plateError ? 'border-light-error focus:border-light-error' : 'border-[#1D3549] focus:border-[#0052CC]'
+                    }`}
                   />
+                  {plateError && (
+                    <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                      {plateError}
+                    </span>
+                  )}
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-md text-[#F4F7F9]">Modelo / Ano</span>

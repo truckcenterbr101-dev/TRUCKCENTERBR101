@@ -40,6 +40,7 @@ import {
   normalizePlate,
   slugifyFilename,
 } from '../utils/format';
+import { normalizePlateForDB, normalizeVehicleModel } from '../utils/formatters';
 import {
   assertSupabaseOk,
   assertSupabaseSingle,
@@ -617,8 +618,8 @@ async function ensureCustomerAndVehicle(
   visitDateISO: string
 ): Promise<{ customerId: string; vehicleId: string; pin: string }> {
   const digits = normalizeDigits(payload.whatsapp);
-  const normPlate = normalizePlate(payload.placa);
-  const placaUpper = payload.placa.trim().toUpperCase();
+  const normPlate = normalizePlateForDB(payload.placa);
+  const placaUpper = normPlate;
   const cleanNome = payload.nome.trim() || 'Cliente';
   const cleanWhatsapp = payload.whatsapp.trim();
   const cleanCpfCnpj = payload.cpfCnpj?.trim() || null;
@@ -1811,8 +1812,8 @@ const supabaseOficinaService = {
     const res = await sb.rpc('book_from_portal', {
       p_nome: payload.nome,
       p_whatsapp: payload.whatsapp,
-      p_placa: payload.placa,
-      p_modelo: payload.modelo,
+      p_placa: normalizePlateForDB(payload.placa),
+      p_modelo: normalizeVehicleModel(payload.modelo),
       p_servico: payload.servico,
       p_data_iso: payload.dataISO,
       p_horario: payload.horario,
@@ -2007,7 +2008,7 @@ const supabaseOficinaService = {
     for (const v of customer.veiculos || []) {
       const vPayload = {
         customer_id: customerId,
-        placa: v.placa.trim().toUpperCase(),
+        placa: normalizePlateForDB(v.placa),
         modelo: v.modelo.trim(),
         ano: v.ano.trim() || '-',
         cor: v.cor.trim() || '-',

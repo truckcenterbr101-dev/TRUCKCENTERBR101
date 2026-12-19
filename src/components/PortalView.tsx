@@ -26,6 +26,19 @@ import {
   getTodaySP,
   normalizeOperatingHours,
 } from '../utils/format';
+import {
+  displayPlateBR,
+  formatPhoneBR,
+  formatPlateBR,
+  isValidPhoneBR,
+  isValidPlateBR,
+  normalizePlateForDB,
+  normalizeVehicleModel,
+  PHONE_ERROR_MESSAGE,
+  PHONE_PLACEHOLDER,
+  PLATE_ERROR_MESSAGE,
+  PLATE_PLACEHOLDER,
+} from '../utils/formatters';
 import { Icon } from './Icon';
 
 interface PortalViewProps {
@@ -105,16 +118,19 @@ export const PortalView: React.FC<PortalViewProps> = ({
   const [pin, setPin] = useState('');
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
   const [bookingError, setBookingError] = useState('');
+  const [bookingWhatsappError, setBookingWhatsappError] = useState('');
+  const [bookingPlacaError, setBookingPlacaError] = useState('');
   const [bookingConfirmation, setBookingConfirmation] = useState<{
     message: string;
     whatsapp: string;
     pin: string;
   } | null>(null);
 
-  const phonePlaceholder = getPhonePlaceholderFromSettings(settings.telefone);
+  const phonePlaceholder = PHONE_PLACEHOLDER || getPhonePlaceholderFromSettings(settings.telefone);
 
   // Tracking form state
   const [trackWhatsapp, setTrackWhatsapp] = useState('');
+  const [trackWhatsappError, setTrackWhatsappError] = useState('');
   const [trackPin, setTrackPin] = useState('');
   const [trackValidated, setTrackValidated] = useState(false);
   const [trackedCustomerName, setTrackedCustomerName] = useState('');
@@ -169,6 +185,15 @@ export const PortalView: React.FC<PortalViewProps> = ({
 
   const runTrackingLookup = async (phone: string, pinCode: string) => {
     setTrackError('');
+    setTrackWhatsappError('');
+    if (!isValidPhoneBR(phone)) {
+      setTrackValidated(false);
+      setTrackedOrders([]);
+      setTrackedSlots([]);
+      setTrackedCustomerName('');
+      setTrackWhatsappError(PHONE_ERROR_MESSAGE);
+      return;
+    }
     const res = await oficinaService.findCustomerTracking(phone, pinCode);
     if (!res.valid) {
       setTrackValidated(false);
@@ -189,7 +214,23 @@ export const PortalView: React.FC<PortalViewProps> = ({
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBookingError('');
-    if (!nome.trim() || !whatsapp.trim() || !placa.trim() || !modelo.trim()) {
+    setBookingWhatsappError('');
+    setBookingPlacaError('');
+
+    let hasFieldError = false;
+    if (!isValidPhoneBR(whatsapp)) {
+      setBookingWhatsappError(PHONE_ERROR_MESSAGE);
+      hasFieldError = true;
+    }
+    if (!isValidPlateBR(placa)) {
+      setBookingPlacaError(PLATE_ERROR_MESSAGE);
+      hasFieldError = true;
+    }
+    if (hasFieldError) {
+      return;
+    }
+
+    if (!nome.trim() || !modelo.trim()) {
       setBookingError('Preencha nome, WhatsApp, placa e modelo do veículo para confirmar.');
       return;
     }
@@ -207,12 +248,13 @@ export const PortalView: React.FC<PortalViewProps> = ({
 
     setIsSubmittingBooking(true);
     try {
-      const plateUpper = placa.trim().toUpperCase();
+      const plateDb = normalizePlateForDB(placa);
+      const formattedPhone = formatPhoneBR(whatsapp);
       const { order } = await onBookAppointment({
         nome: nome.trim(),
-        whatsapp: whatsapp.trim(),
-        placa: plateUpper,
-        modelo: modelo.trim(),
+        whatsapp: formattedPhone,
+        placa: plateDb,
+        modelo: normalizeVehicleModel(modelo),
         servico,
         dataISO,
         horario,
@@ -221,12 +263,12 @@ export const PortalView: React.FC<PortalViewProps> = ({
       });
 
       setBookingConfirmation({
-        message: `OS #${order.number} (${servico}) para a placa ${plateUpper} em ${formatDateBR(dataISO)} às ${horario}. Use seu PIN para acompanhar.`,
-        whatsapp: whatsapp.trim(),
+        message: `OS #${order.number} (${servico}) para a placa ${displayPlateBR(plateDb)} em ${formatDateBR(dataISO)} às ${horario}. Use seu PIN para acompanhar.`,
+        whatsapp: formattedPhone,
         pin: cleanPin,
       });
 
-      setTrackWhatsapp(whatsapp.trim());
+      setTrackWhatsapp(formattedPhone);
       setTrackPin(cleanPin);
       setNome('');
       setWhatsapp('');
@@ -449,12 +491,25 @@ export const PortalView: React.FC<PortalViewProps> = ({
                         type="tel"
                         required
                         inputMode="numeric"
+                        maxLength={15}
                         value={whatsapp}
-                        onChange={(e) => setWhatsapp(e.target.value)}
+                        onChange={(e) => {
+                          setWhatsapp(formatPhoneBR(e.target.value));
+                          if (bookingWhatsappError) setBookingWhatsappError('');
+                        }}
                         placeholder={phonePlaceholder}
-                        className="w-full min-h-[44px] pl-[40px] pr-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-green)]/25 focus:outline-none"
+                        className={`w-full min-h-[44px] pl-[40px] pr-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:ring-2 focus:outline-none ${
+                          bookingWhatsappError
+                            ? 'border-light-error focus:border-light-error focus:ring-light-error/25'
+                            : 'border-[var(--border-color)] focus:border-[var(--color-green)] focus:ring-[var(--color-green)]/25'
+                        }`}
                       />
                     </div>
+                    {bookingWhatsappError && (
+                      <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                        {bookingWhatsappError}
+                      </span>
+                    )}
                   </label>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
@@ -467,10 +522,22 @@ export const PortalView: React.FC<PortalViewProps> = ({
                         required
                         maxLength={8}
                         value={placa}
-                        onChange={(e) => setPlaca(e.target.value.toUpperCase())}
-                        placeholder="ABC-1D23"
-                        className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-mono text-mono-md uppercase focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-green)]/25 focus:outline-none"
+                        onChange={(e) => {
+                          setPlaca(formatPlateBR(e.target.value));
+                          if (bookingPlacaError) setBookingPlacaError('');
+                        }}
+                        placeholder={PLATE_PLACEHOLDER}
+                        className={`w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-mono text-mono-md uppercase focus:ring-2 focus:outline-none ${
+                          bookingPlacaError
+                            ? 'border-light-error focus:border-light-error focus:ring-light-error/25'
+                            : 'border-[var(--border-color)] focus:border-[var(--color-green)] focus:ring-[var(--color-green)]/25'
+                        }`}
                       />
+                      {bookingPlacaError && (
+                        <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                          {bookingPlacaError}
+                        </span>
+                      )}
                     </label>
 
                     <label className="flex flex-col gap-gutter-xs">
@@ -673,12 +740,25 @@ export const PortalView: React.FC<PortalViewProps> = ({
                         <input
                           type="tel"
                           inputMode="numeric"
+                          maxLength={15}
                           value={trackWhatsapp}
-                          onChange={(e) => setTrackWhatsapp(e.target.value)}
+                          onChange={(e) => {
+                            setTrackWhatsapp(formatPhoneBR(e.target.value));
+                            if (trackWhatsappError) setTrackWhatsappError('');
+                          }}
                           placeholder={phonePlaceholder}
-                          className="w-full min-h-[44px] pl-[40px] pr-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-body text-body-md focus:border-[var(--color-blue-bright)] focus:ring-2 focus:ring-[var(--color-blue-bright)]/30 focus:outline-none"
+                          className={`w-full min-h-[44px] pl-[40px] pr-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border text-[var(--text-primary)] font-body text-body-md focus:ring-2 focus:outline-none ${
+                            trackWhatsappError
+                              ? 'border-light-error focus:border-light-error focus:ring-light-error/25'
+                              : 'border-[var(--border-color)] focus:border-[var(--color-blue-bright)] focus:ring-[var(--color-blue-bright)]/30'
+                          }`}
                         />
                       </div>
+                      {trackWhatsappError && (
+                        <span role="alert" className="font-body text-label-sm text-[#FCA5A5]">
+                          {trackWhatsappError}
+                        </span>
+                      )}
                     </label>
 
                     <label className="flex flex-col gap-gutter-xs">
@@ -762,7 +842,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
                           Agendado para {formatDateBR(slot.dateISO)} às {slot.time}
                         </span>
                         <h3 className="font-title text-title-md text-[var(--text-primary)]">
-                          {slot.modelo} ({slot.placa})
+                          {slot.modelo} ({displayPlateBR(slot.placa || '')})
                         </h3>
                         <p className="font-body text-body-md text-[var(--text-secondary)]">
                           {slot.servico}
@@ -791,7 +871,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
                             </h3>
                           </div>
                           <span className="px-gutter-md py-gutter-xs rounded bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-color)] font-mono text-mono-md tabular-nums shrink-0">
-                            {ord.placa}
+                            {displayPlateBR(ord.placa)}
                           </span>
                         </header>
 
