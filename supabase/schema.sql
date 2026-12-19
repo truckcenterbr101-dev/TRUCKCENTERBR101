@@ -674,9 +674,14 @@ CREATE POLICY "service_categories_admin_write"
   USING (public.has_permission('servicos', 'gerenciar'))
   WITH CHECK (public.has_permission('servicos', 'gerenciar'));
 
-CREATE POLICY "catalog_services_public_or_staff_select"
+CREATE POLICY "catalog_services_anon_select"
   ON public.catalog_services FOR SELECT
-  TO anon, authenticated
+  TO anon
+  USING (ativo_online = TRUE);
+
+CREATE POLICY "catalog_services_authenticated_select"
+  ON public.catalog_services FOR SELECT
+  TO authenticated
   USING (
     ativo_online = TRUE
     OR public.has_permission('servicos', 'visualizar')
@@ -687,6 +692,9 @@ CREATE POLICY "catalog_services_admin_write"
   TO authenticated
   USING (public.has_permission('servicos', 'gerenciar'))
   WITH CHECK (public.has_permission('servicos', 'gerenciar'));
+
+GRANT SELECT ON public.service_categories, public.catalog_services TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.service_categories, public.catalog_services TO authenticated;
 
 -- -----------------------------------------------------------------------------
 -- Políticas: CLIENTES E VEÍCULOS

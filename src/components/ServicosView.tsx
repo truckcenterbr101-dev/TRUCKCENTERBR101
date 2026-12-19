@@ -25,6 +25,7 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
 }) => {
   const canManage = permissions.servicos.gerenciar;
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [serviceToDelete, setServiceToDelete] = useState<CatalogService | null>(null);
 
@@ -37,8 +38,8 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
   const [servicoModalOpen, setServicoModalOpen] = useState(false);
   const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
   const [srvNome, setSrvNome] = useState('');
-  const [srvCategoria, setSrvCategoria] = useState(categories[0] || 'Revisão');
-  const [srvPreco, setSrvPreco] = useState('320');
+  const [srvCategoria, setSrvCategoria] = useState(categories[0] || '');
+  const [srvPreco, setSrvPreco] = useState('0');
   const [srvTempo, setSrvTempo] = useState('60 min');
   const [srvAtivo, setSrvAtivo] = useState(true);
 
@@ -49,18 +50,19 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
 
   const openServiceModal = (service?: CatalogService) => {
     if (!canManage) return;
+    setErrorMsg(null);
     if (service) {
       setEditingServiceId(service.id);
       setSrvNome(service.nome);
-      setSrvCategoria(service.categoria);
+      setSrvCategoria(categories.includes(service.categoria) ? service.categoria : categories[0] || '');
       setSrvPreco(String(service.precoSugerido));
       setSrvTempo(service.tempoEstimado);
       setSrvAtivo(service.ativoOnline);
     } else {
       setEditingServiceId(null);
       setSrvNome('');
-      setSrvCategoria('Revisão');
-      setSrvPreco('320');
+      setSrvCategoria(categories[0] || '');
+      setSrvPreco('0');
       setSrvTempo('60 min');
       setSrvAtivo(true);
     }
@@ -71,20 +73,25 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
     e.preventDefault();
     if (!canManage) return;
     if (!srvNome.trim()) return;
-    await onUpsertService({
-      id: editingServiceId || `srv-${Date.now()}`,
-      nome: srvNome.trim(),
-      categoria: srvCategoria,
-      tempoEstimado: srvTempo.trim() || '60 min',
-      precoSugerido: Number(srvPreco.replace(',', '.')) || 0,
-      ativoOnline: srvAtivo,
-    });
-    setServicoModalOpen(false);
-    setFeedback(
-      editingServiceId
-        ? 'Serviço atualizado no catálogo.'
-        : 'Serviço adicionado ao catálogo com sucesso.'
-    );
+    setErrorMsg(null);
+    try {
+      await onUpsertService({
+        id: editingServiceId || `srv-${Date.now()}`,
+        nome: srvNome.trim(),
+        categoria: srvCategoria.trim(),
+        tempoEstimado: srvTempo.trim() || '60 min',
+        precoSugerido: Number(srvPreco.replace(',', '.')) || 0,
+        ativoOnline: srvAtivo,
+      });
+      setServicoModalOpen(false);
+      setFeedback(
+        editingServiceId
+          ? 'Serviço atualizado no catálogo.'
+          : 'Serviço adicionado ao catálogo com sucesso.'
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao salvar serviço no Supabase.');
+    }
   };
 
   const handleSaveCategory = async (e: React.FormEvent) => {
@@ -100,12 +107,16 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
       setCategoryError('Esta categoria já está cadastrada.');
       return;
     }
-    await onAddCategory(trimmed);
-    setSrvCategoria(trimmed);
-    setNewCategoryName('');
-    setCategoryError(null);
-    setCategoryModalOpen(false);
-    setFeedback(`Categoria "${trimmed}" criada com sucesso.`);
+    try {
+      await onAddCategory(trimmed);
+      setSrvCategoria(trimmed);
+      setNewCategoryName('');
+      setCategoryError(null);
+      setCategoryModalOpen(false);
+      setFeedback(`Categoria "${trimmed}" criada com sucesso.`);
+    } catch (err) {
+      setCategoryError(err instanceof Error ? err.message : 'Erro ao criar categoria no Supabase.');
+    }
   };
 
   return (
@@ -158,6 +169,25 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
             <button
               type="button"
               onClick={() => setFeedback(null)}
+              className="font-label text-label-md underline"
+            >
+              Fechar
+            </button>
+          </div>
+        )}
+
+        {errorMsg && (
+          <div
+            role="alert"
+            className="rounded-lg bg-[#2E0D0D] text-[#FCA5A5] p-gutter-md border border-[#B91C1C]/40 flex items-center justify-between gap-gutter-sm"
+          >
+            <div className="flex items-center gap-gutter-sm">
+              <Icon name="error" className="text-[20px] shrink-0" />
+              <p className="font-body text-body-md">{errorMsg}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorMsg(null)}
               className="font-label text-label-md underline"
             >
               Fechar
@@ -447,6 +477,7 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
                     onChange={(e) => setSrvCategoria(e.target.value)}
                     className="flex-1 min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-body text-body-md focus:border-[var(--color-green)] focus:outline-none"
                   >
+                    <option value="">Sem categoria</option>
                     {categories.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
@@ -641,9 +672,17 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
                 type="button"
                 onClick={async () => {
                   const targetName = serviceToDelete.nome;
-                  await onDeleteService(serviceToDelete.id);
-                  setServiceToDelete(null);
-                  setFeedback(`Serviço "${targetName}" excluído do catálogo.`);
+                  setErrorMsg(null);
+                  try {
+                    await onDeleteService(serviceToDelete.id);
+                    setServiceToDelete(null);
+                    setFeedback(`Serviço "${targetName}" excluído do catálogo.`);
+                  } catch (err) {
+                    setServiceToDelete(null);
+                    setErrorMsg(
+                      err instanceof Error ? err.message : 'Erro ao excluir serviço no Supabase.'
+                    );
+                  }
                 }}
                 className="min-h-[44px] px-gutter-xl py-gutter-sm rounded-lg bg-[#B91C1C] text-white font-medium font-label text-label-lg hover:bg-[#991B1B] transition-colors"
               >

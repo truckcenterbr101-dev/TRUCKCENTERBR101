@@ -84,18 +84,10 @@ export const PortalView: React.FC<PortalViewProps> = ({
   const [activeTab, setActiveTab] = useState<'agendar' | 'acompanhar'>('agendar');
   const bookingAreaRef = useRef<HTMLDivElement | null>(null);
 
-  const activeServices = useMemo(() => {
-    const enabled = services.filter((s) => s.ativoOnline);
-    if (enabled.length > 0) {
-      return enabled.map((s) => s.nome);
-    }
-    return [
-      'Revisão Geral',
-      'Troca de Óleo e Filtro',
-      'Revisão de Freios',
-      'Alinhamento e Balanceamento',
-    ];
-  }, [services]);
+  const activeServices = useMemo(
+    () => services.filter((s) => s.ativoOnline).map((s) => s.nome),
+    [services]
+  );
 
   const operatingHours = useMemo(
     () => normalizeOperatingHours(settings.horarioAbertura, settings.horarioFechamento),
@@ -111,7 +103,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
   const [whatsapp, setWhatsapp] = useState('');
   const [placa, setPlaca] = useState('');
   const [modelo, setModelo] = useState('');
-  const [servico, setServico] = useState(activeServices[0] || 'Troca de Óleo e Filtro');
+  const [servico, setServico] = useState(activeServices[0] || '');
   const [dataISO, setDataISO] = useState(defaultDateSP);
   const [horario, setHorario] = useState(operatingHours.abertura);
   const [informacoesVeiculo, setInformacoesVeiculo] = useState('');
@@ -139,7 +131,11 @@ export const PortalView: React.FC<PortalViewProps> = ({
   const [trackError, setTrackError] = useState('');
 
   useEffect(() => {
-    if (!activeServices.includes(servico) && activeServices.length > 0) {
+    if (activeServices.length === 0) {
+      if (servico !== '') setServico('');
+      return;
+    }
+    if (!activeServices.includes(servico)) {
       setServico(activeServices[0]);
     }
   }, [activeServices, servico]);
@@ -170,14 +166,24 @@ export const PortalView: React.FC<PortalViewProps> = ({
   useEffect(() => {
     if (!trackValidated) return;
     let active = true;
-    oficinaService.findCustomerTracking(trackWhatsapp, trackPin).then((res) => {
-      if (!active) return;
-      if (res.valid) {
-        setTrackedCustomerName(res.customerName || '');
-        setTrackedOrders(res.orders);
-        setTrackedSlots(res.upcomingSlots);
-      }
-    });
+    oficinaService
+      .findCustomerTracking(trackWhatsapp, trackPin)
+      .then((res) => {
+        if (!active) return;
+        if (res.valid) {
+          setTrackedCustomerName(res.customerName || '');
+          setTrackedOrders(res.orders);
+          setTrackedSlots(res.upcomingSlots);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setTrackError(
+          err instanceof Error
+            ? err.message
+            : 'Erro ao atualizar o acompanhamento do veículo. Tente novamente.'
+        );
+      });
     return () => {
       active = false;
     };
@@ -194,21 +200,33 @@ export const PortalView: React.FC<PortalViewProps> = ({
       setTrackWhatsappError(PHONE_ERROR_MESSAGE);
       return;
     }
-    const res = await oficinaService.findCustomerTracking(phone, pinCode);
-    if (!res.valid) {
+    try {
+      const res = await oficinaService.findCustomerTracking(phone, pinCode);
+      if (!res.valid) {
+        setTrackValidated(false);
+        setTrackedOrders([]);
+        setTrackedSlots([]);
+        setTrackedCustomerName('');
+        setTrackError(
+          `Nenhum veículo encontrado com este WhatsApp e PIN. Confira os dados cadastrados ou fale com a oficina (${settings.telefone}).`
+        );
+        return;
+      }
+      setTrackValidated(true);
+      setTrackedCustomerName(res.customerName || '');
+      setTrackedOrders(res.orders);
+      setTrackedSlots(res.upcomingSlots);
+    } catch (err) {
       setTrackValidated(false);
       setTrackedOrders([]);
       setTrackedSlots([]);
       setTrackedCustomerName('');
       setTrackError(
-        `Nenhum veículo encontrado com este WhatsApp e PIN. Confira os dados cadastrados ou fale com a oficina (${settings.telefone}).`
+        err instanceof Error
+          ? err.message
+          : 'Erro ao consultar veículo no portal. Tente novamente.'
       );
-      return;
     }
-    setTrackValidated(true);
-    setTrackedCustomerName(res.customerName || '');
-    setTrackedOrders(res.orders);
-    setTrackedSlots(res.upcomingSlots);
   };
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
@@ -230,6 +248,16 @@ export const PortalView: React.FC<PortalViewProps> = ({
       return;
     }
 
+    if (activeServices.length === 0) {
+      setBookingError(
+        `Nenhum serviço disponível para agendamento online no momento. Fale com a oficina (${settings.telefone}).`
+      );
+      return;
+    }
+    if (!servico || !activeServices.includes(servico)) {
+      setBookingError('Selecione um tipo de serviço disponível.');
+      return;
+    }
     if (!nome.trim() || !modelo.trim()) {
       setBookingError('Preencha nome, WhatsApp, placa e modelo do veículo para confirmar.');
       return;
@@ -561,16 +589,26 @@ export const PortalView: React.FC<PortalViewProps> = ({
                         Tipo de Serviço
                       </span>
                       <select
-                        value={servico}
+                        value={activeServices.length > 0 ? servico : ''}
+                        disabled={activeServices.length === 0}
                         onChange={(e) => setServico(e.target.value)}
-                        className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-body text-body-md focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-green)]/25 focus:outline-none"
+                        className="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] font-body text-body-md focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-green)]/25 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
                       >
-                        {activeServices.map((srv) => (
-                          <option key={srv} value={srv}>
-                            {srv}
-                          </option>
-                        ))}
+                        {activeServices.length === 0 ? (
+                          <option value="">Nenhum serviço cadastrado no momento</option>
+                        ) : (
+                          activeServices.map((srv) => (
+                            <option key={srv} value={srv}>
+                              {srv}
+                            </option>
+                          ))
+                        )}
                       </select>
+                      {activeServices.length === 0 && (
+                        <span className="font-body text-body-sm text-[var(--text-secondary)]">
+                          A oficina ainda não cadastrou serviços disponíveis para agendamento online.
+                        </span>
+                      )}
                     </label>
 
                     <label className="flex flex-col gap-gutter-xs">
@@ -702,8 +740,8 @@ export const PortalView: React.FC<PortalViewProps> = ({
 
                   <button
                     type="submit"
-                    disabled={isSubmittingBooking}
-                    className="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-xl py-gutter-md rounded-lg bg-[var(--color-green)] text-[#041508] font-medium text-label-lg hover:bg-[var(--color-green-hover)] transition-colors disabled:opacity-60"
+                    disabled={isSubmittingBooking || activeServices.length === 0}
+                    className="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-xl py-gutter-md rounded-lg bg-[var(--color-green)] text-[#041508] font-medium text-label-lg hover:bg-[var(--color-green-hover)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <Icon name="event_available" className="text-[20px]" />
                     <span>{isSubmittingBooking ? 'Salvando...' : 'Confirmar Agendamento'}</span>

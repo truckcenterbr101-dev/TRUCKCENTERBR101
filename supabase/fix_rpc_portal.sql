@@ -165,5 +165,227 @@ $$;
 REVOKE ALL ON FUNCTION public.book_from_portal(TEXT, TEXT, TEXT, TEXT, TEXT, DATE, TIME, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.book_from_portal(TEXT, TEXT, TEXT, TEXT, TEXT, DATE, TIME, TEXT, TEXT) TO anon, authenticated;
 
+-- Disponibilidade pública de horários por data (sem expor PII)
+CREATE OR REPLACE FUNCTION public.get_public_agenda_availability(
+  p_date DATE
+)
+RETURNS TABLE (
+  date_iso DATE,
+  time_slot TIME,
+  status TEXT
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT a.date_iso, a.time_slot, a.status
+  FROM public.agenda_slots a
+  WHERE a.date_iso = p_date
+  ORDER BY a.time_slot;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_public_agenda_availability(DATE) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_public_agenda_availability(DATE) TO anon, authenticated;
+
+-- Disponibilidade pública de horários em intervalo de datas (sem expor PII)
+CREATE OR REPLACE FUNCTION public.get_public_agenda_availability_range(
+  p_start_date DATE,
+  p_end_date DATE
+)
+RETURNS TABLE (
+  id UUID,
+  date_iso DATE,
+  time_slot TIME,
+  status TEXT
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT a.id, a.date_iso, a.time_slot, a.status
+  FROM public.agenda_slots a
+  WHERE a.date_iso BETWEEN p_start_date AND p_end_date
+  ORDER BY a.date_iso, a.time_slot;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_public_agenda_availability_range(DATE, DATE) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_public_agenda_availability_range(DATE, DATE) TO anon, authenticated;
+
+-- Rastreamento completo do cliente via WhatsApp + PIN (OS + Agendamentos futuros)
+CREATE OR REPLACE FUNCTION public.find_customer_tracking(
+  p_whatsapp TEXT,
+  p_pin TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_digits TEXT := regexp_replace(COALESCE(p_whatsapp, ''), '\D', '', 'g');
+  v_pin TEXT := trim(COALESCE(p_pin, ''));
+  v_orders JSONB;
+  v_slots JSONB;
+BEGIN
+  IF length(v_digits) < 8 OR length(v_pin) <> 4 THEN
+    RETURN jsonb_build_object('orders', '[]'::jsonb, 'upcomingSlots', '[]'::jsonb);
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(
+    jsonb_build_object(
+      'id', so.id,
+      'number', so.number,
+      'placa', v.placa,
+      'modelo', v.modelo,
+      'ano', v.ano,
+      'cor', v.cor,
+      'km', so.km,
+      'cliente', c.nome,
+      'whatsapp', c.whatsapp,
+      'cpfCnpj', c.cpf_cnpj,
+      'pin', so.pin,
+      'dataEntrada', so.data_entrada,
+      'previsaoEntrega', so.previsao_entrega,
+      'dataEntrega', so.data_entrega,
+      'previsaoTexto', so.previsao_texto,
+      'status', so.status,
+      'descricao', so.descricao,
+      'notaProgresso', so.nota_progresso,
+      'informacoesVeiculo', so.informacoes_veiculo,
+      'lancadoNoCaixa', so.lancado_no_caixa,
+      'pecas', COALESCE((
+        SELECT jsonb_agg(
+          jsonb_build_object('id', i.id, 'desc', i.descricao, 'qtd', i.quantidade, 'unit', i.valor_unitario)
+          ORDER BY i.ordem, i.created_at
+        )
+        FROM public.service_order_items i
+        WHERE i.service_order_id = so.id AND i.tipo = 'peca'
+      ), '[]'::jsonb),
+      'mao', COALESCE((
+        SELECT jsonb_agg(
+          jsonb_build_object('id', i.id, 'desc', i.descricao, 'qtd', i.quantidade, 'unit', i.valor_unitario, 'concluido', i.concluido)
+          ORDER BY i.ordem, i.created_at
+        )
+        FROM public.service_order_items i
+        WHERE i.service_order_id = so.id AND i.tipo = 'mao'
+      ), '[]'::jsonb)
+    )
+    ORDER BY so.data_entrada DESC, so.created_at DESC
+  ), '[]'::jsonb)
+  INTO v_orders
+  FROM public.service_orders so
+  JOIN public.customers c ON c.id = so.customer_id
+  JOIN public.vehicles v ON v.id = so.vehicle_id
+  WHERE c.whatsapp_digits = v_digits
+    AND (so.pin = v_pin OR c.pin = v_pin);
+
+  SELECT COALESCE(jsonb_agg(
+    jsonb_build_object(
+      'id', a.id,
+      'dateISO', a.date_iso,
+      'time', to_char(a.time_slot, 'HH24:MI'),
+      'status', a.status,
+      'agendaStatus', a.agenda_status,
+      'origin', a.origin,
+      'placa', v.placa,
+      'modelo', v.modelo,
+      'cliente', c.nome,
+      'whatsapp', c.whatsapp,
+      'servico', a.servico_nome,
+      'informacoesVeiculo', a.informacoes_veiculo,
+      'pin', a.pin,
+      'osId', a.service_order_id
+    )
+    ORDER BY a.date_iso ASC, a.time_slot ASC
+  ), '[]'::jsonb)
+  INTO v_slots
+  FROM public.agenda_slots a
+  JOIN public.customers c ON c.id = a.customer_id
+  LEFT JOIN public.vehicles v ON v.id = a.vehicle_id
+  WHERE a.status = 'ocupado'
+    AND c.whatsapp_digits = v_digits
+    AND (a.pin = v_pin OR c.pin = v_pin)
+    AND COALESCE(a.agenda_status, 'Agendado') NOT IN ('Cancelado', 'Falta', 'Convertido em OS');
+
+  RETURN jsonb_build_object('orders', v_orders, 'upcomingSlots', v_slots);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.find_customer_tracking(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.find_customer_tracking(TEXT, TEXT) TO anon, authenticated;
+
+-- Consulta pública de OS única via WhatsApp + PIN (compatibilidade)
+CREATE OR REPLACE FUNCTION public.lookup_service_order_by_whatsapp_pin(
+  p_whatsapp TEXT,
+  p_pin TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_digits TEXT := regexp_replace(COALESCE(p_whatsapp, ''), '\D', '', 'g');
+  v_pin TEXT := trim(COALESCE(p_pin, ''));
+  v_result JSONB;
+BEGIN
+  IF length(v_digits) < 8 OR length(v_pin) <> 4 THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT jsonb_build_object(
+    'id', so.id,
+    'number', so.number,
+    'status', so.status,
+    'dataEntrada', so.data_entrada,
+    'previsaoEntrega', so.previsao_entrega,
+    'dataEntrega', so.data_entrega,
+    'previsaoTexto', so.previsao_texto,
+    'descricao', so.descricao,
+    'notaProgresso', so.nota_progresso,
+    'informacoesVeiculo', so.informacoes_veiculo,
+    'km', so.km,
+    'cliente', c.nome,
+    'placa', v.placa,
+    'modelo', v.modelo,
+    'ano', v.ano,
+    'cor', v.cor,
+    'pecas', COALESCE((
+      SELECT jsonb_agg(
+        jsonb_build_object('id', i.id, 'desc', i.descricao, 'qtd', i.quantidade, 'unit', i.valor_unitario)
+        ORDER BY i.ordem, i.created_at
+      )
+      FROM public.service_order_items i
+      WHERE i.service_order_id = so.id AND i.tipo = 'peca'
+    ), '[]'::jsonb),
+    'mao', COALESCE((
+      SELECT jsonb_agg(
+        jsonb_build_object('id', i.id, 'desc', i.descricao, 'qtd', i.quantidade, 'unit', i.valor_unitario, 'concluido', i.concluido)
+        ORDER BY i.ordem, i.created_at
+      )
+      FROM public.service_order_items i
+      WHERE i.service_order_id = so.id AND i.tipo = 'mao'
+    ), '[]'::jsonb)
+  )
+  INTO v_result
+  FROM public.service_orders so
+  JOIN public.customers c ON c.id = so.customer_id
+  JOIN public.vehicles v ON v.id = so.vehicle_id
+  WHERE c.whatsapp_digits = v_digits
+    AND (so.pin = v_pin OR c.pin = v_pin)
+  ORDER BY so.data_entrada DESC, so.created_at DESC
+  LIMIT 1;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.lookup_service_order_by_whatsapp_pin(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.lookup_service_order_by_whatsapp_pin(TEXT, TEXT) TO anon, authenticated;
+
 -- Recarrega imediatamente o cache de schema do PostgREST
 NOTIFY pgrst, 'reload schema';

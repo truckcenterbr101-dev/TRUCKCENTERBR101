@@ -1842,6 +1842,43 @@ const supabaseOficinaService = {
       p_whatsapp: whatsapp,
       p_pin: pin,
     });
+
+    const isMissingRpc =
+      res.error &&
+      (res.error.code === 'PGRST202' ||
+        /could not find the function/i.test(res.error.message || '') ||
+        /schema cache/i.test(res.error.message || ''));
+
+    if (isMissingRpc) {
+      const legacyRes = await sb.rpc('lookup_service_order_by_whatsapp_pin', {
+        p_whatsapp: whatsapp,
+        p_pin: pin,
+      });
+
+      if (!legacyRes.error) {
+        const legacyOrder = legacyRes.data as ServiceOrder | null;
+        const orders = legacyOrder ? [legacyOrder] : [];
+        return {
+          valid: orders.length > 0,
+          customerName: orders[0]?.cliente,
+          orders,
+          upcomingSlots: [],
+        };
+      }
+
+      const legacyMissing =
+        legacyRes.error.code === 'PGRST202' ||
+        /could not find the function/i.test(legacyRes.error.message || '') ||
+        /schema cache/i.test(legacyRes.error.message || '');
+
+      if (legacyMissing) {
+        throw new Error(
+          'A função de consulta do portal não está instalada no Supabase. Execute o script supabase/fix_rpc_portal.sql no SQL Editor do Supabase.'
+        );
+      }
+      throw new Error(`Erro ao consultar veículo no portal: ${legacyRes.error.message}`);
+    }
+
     const data = assertSupabaseOk(res, 'Erro ao consultar veículo no portal') as {
       orders: ServiceOrder[];
       upcomingSlots: AgendaSlot[];
