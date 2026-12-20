@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AuthSignupDisabledError,
   countEnabledPermissions,
   EMPLOYEE_ROLES,
   FULL_ADMIN_PERMISSIONS,
@@ -15,12 +16,17 @@ import {
   UserPermissions,
 } from '../types';
 import {
+  extrairUsuario,
+  filterVisibleEmployees,
+  formatarLoginCorporativo,
   formatPhoneBR,
+  isHiddenSupportAccount,
   isValidPhoneBR,
   PHONE_ERROR_MESSAGE,
   PHONE_PLACEHOLDER,
 } from '../utils/formatters';
 import { Icon } from './Icon';
+import { useToast } from './ToastProvider';
 
 interface FuncionariosViewProps {
   employees: Employee[];
@@ -147,27 +153,29 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
   onUpdateEmployeePermissions,
   onDeleteEmployee,
 }) => {
+  const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | EmployeeRole>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | EmployeeStatus>('ALL');
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   // Modal Cadastro / Edição
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [nome, setNome] = useState('');
   const [cargo, setCargo] = useState<EmployeeRole>('Atendente / Recepção');
-  const [email, setEmail] = useState('');
+  const [usuarioAcesso, setUsuarioAcesso] = useState('');
   const [telefone, setTelefone] = useState('');
   const [senhaProvisoria, setSenhaProvisoria] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [status, setStatus] = useState<EmployeeStatus>('Ativo');
   const [formError, setFormError] = useState<string | null>(null);
+  const [signupDisabledNotice, setSignupDisabledNotice] = useState(false);
   const [savingForm, setSavingForm] = useState(false);
 
   // Modal de Permissões
   const [permTarget, setPermTarget] = useState<Employee | null>(null);
   const [draftPerms, setDraftPerms] = useState<UserPermissions>(FULL_ADMIN_PERMISSIONS);
+  const [permError, setPermError] = useState<string | null>(null);
   const [savingPerms, setSavingPerms] = useState(false);
 
   // Modal Confirmação Exclusão
@@ -175,45 +183,54 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const visibleEmployees = useMemo(
+    () => filterVisibleEmployees(employees),
+    [employees]
+  );
+
   const filteredEmployees = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return employees.filter((emp) => {
+    return visibleEmployees.filter((emp) => {
       if (roleFilter !== 'ALL' && emp.cargo !== roleFilter) return false;
       if (statusFilter !== 'ALL' && emp.status !== statusFilter) return false;
       if (!q) return true;
-      const hay = `${emp.nome} ${emp.cargo} ${emp.email} ${emp.telefone}`.toLowerCase();
+      const username = extrairUsuario(emp.email);
+      const hay = `${emp.nome} ${emp.cargo} ${username} ${emp.email} ${emp.telefone}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [employees, searchQuery, roleFilter, statusFilter]);
+  }, [visibleEmployees, searchQuery, roleFilter, statusFilter]);
 
   const activeCount = useMemo(
-    () => employees.filter((e) => e.status === 'Ativo').length,
-    [employees]
+    () => visibleEmployees.filter((e) => e.status === 'Ativo').length,
+    [visibleEmployees]
   );
 
   const openCreateModal = () => {
     setEditingEmployee(null);
     setNome('');
     setCargo('Atendente / Recepção');
-    setEmail('');
+    setUsuarioAcesso('');
     setTelefone('');
     setSenhaProvisoria('');
     setShowPassword(false);
     setStatus('Ativo');
     setFormError(null);
+    setSignupDisabledNotice(false);
     setFormModalOpen(true);
   };
 
   const openEditModal = (emp: Employee) => {
+    if (isHiddenSupportAccount(emp)) return;
     setEditingEmployee(emp);
     setNome(emp.nome);
     setCargo(emp.cargo);
-    setEmail(emp.email);
+    setUsuarioAcesso(extrairUsuario(emp.email));
     setTelefone(emp.telefone);
     setSenhaProvisoria('');
     setShowPassword(false);
     setStatus(emp.status);
     setFormError(null);
+    setSignupDisabledNotice(false);
     setFormModalOpen(true);
   };
 
@@ -221,44 +238,71 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
     e.preventDefault();
     if (savingForm) return;
     setFormError(null);
+    setSignupDisabledNotice(false);
+    if (editingEmployee && isHiddenSupportAccount(editingEmployee)) {
+      setFormError('Esta conta de suporte é protegida e não pode ser editada pela interface.');
+      return;
+    }
     if (telefone.trim() && !isValidPhoneBR(telefone)) {
       setFormError(PHONE_ERROR_MESSAGE);
       return;
     }
+    const cleanPassword = !editingEmployee ? senhaProvisoria.trim() : '';
+    if (!editingEmployee && cleanPassword.length < 6) {
+      setFormError('Informe uma senha inicial com pelo menos 6 caracteres.');
+      return;
+    }
     setSavingForm(true);
     try {
+      const resolvedEmail = formatarLoginCorporativo(usuarioAcesso);
+      if (isHiddenSupportAccount({ email: resolvedEmail, nome })) {
+        throw new Error('Esta conta de suporte é protegida e não pode ser alterada pela interface.');
+      }
       const nextPermissoes =
         cargo === 'Administrador / Chefe'
           ? clonePermissions(FULL_ADMIN_PERMISSIONS)
           : editingEmployee
-            ? normalizePermissions(editingEmployee.permissoes, cargo)
+            ? editingEmployee.cargo === cargo
+              ? normalizePermissions(editingEmployee.permissoes, cargo)
+              : getDefaultPermissionsForRole(cargo)
             : getDefaultPermissionsForRole(cargo);
 
       const saved = await onUpsertEmployee({
         id: editingEmployee?.id,
         nome,
         cargo,
-        email,
+        email: resolvedEmail,
         telefone: telefone.trim() ? formatPhoneBR(telefone) : '',
-        senhaProvisoria: senhaProvisoria.trim() || undefined,
+        senhaProvisoria: cleanPassword || undefined,
         status,
         permissoes: nextPermissoes,
       });
       setFormModalOpen(false);
       setEditingEmployee(null);
-      setFeedback(
+      toast.success(
         editingEmployee
           ? `Dados de "${saved.nome}" atualizados com sucesso.`
-          : `Funcionário "${saved.nome}" cadastrado com perfil ${saved.cargo}.`
+          : `Funcionário "${saved.nome}" cadastrado com perfil ${saved.cargo} e login ativo.`
       );
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Erro ao salvar funcionário.');
+      if (
+        err instanceof AuthSignupDisabledError ||
+        (err instanceof Error &&
+          (err.message.toLowerCase().includes('cadastro público') ||
+            err.message.toLowerCase().includes('signups not allowed')))
+      ) {
+        setSignupDisabledNotice(true);
+      } else {
+        setFormError(err instanceof Error ? err.message : 'Erro ao salvar funcionário.');
+      }
     } finally {
       setSavingForm(false);
     }
   };
 
   const openPermissionsModal = (emp: Employee) => {
+    if (isHiddenSupportAccount(emp)) return;
+    setPermError(null);
     setPermTarget(emp);
     setDraftPerms(
       clonePermissions(
@@ -300,11 +344,18 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
 
   const handleSavePermissions = async () => {
     if (!permTarget || savingPerms) return;
+    if (isHiddenSupportAccount(permTarget)) {
+      setPermError('Esta conta de suporte é protegida e não pode ser alterada pela interface.');
+      return;
+    }
+    setPermError(null);
     setSavingPerms(true);
     try {
       await onUpdateEmployeePermissions(permTarget.id, draftPerms);
-      setFeedback(`Permissões de "${permTarget.nome}" salvas com sucesso.`);
+      toast.success(`Permissões de "${permTarget.nome}" salvas com sucesso.`);
       setPermTarget(null);
+    } catch (err) {
+      setPermError(err instanceof Error ? err.message : 'Erro ao salvar permissões.');
     } finally {
       setSavingPerms(false);
     }
@@ -312,13 +363,17 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
 
   const handleConfirmDelete = async () => {
     if (!employeeToDelete || deleting) return;
+    if (isHiddenSupportAccount(employeeToDelete)) {
+      setDeleteError('Esta conta de suporte é protegida e não pode ser excluída pela interface.');
+      return;
+    }
     setDeleteError(null);
     setDeleting(true);
     try {
       const targetName = employeeToDelete.nome;
       await onDeleteEmployee(employeeToDelete.id);
       setEmployeeToDelete(null);
-      setFeedback(`Funcionário "${targetName}" removido da equipe.`);
+      toast.success(`Funcionário "${targetName}" removido da equipe.`);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : 'Não foi possível excluir este funcionário.');
     } finally {
@@ -369,7 +424,7 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar por nome, cargo, e-mail ou telefone..."
+                placeholder="Buscar por nome, cargo, usuário ou telefone..."
                 className="w-full min-h-[42px] pl-9 pr-3 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[#0052CC] focus:outline-none"
               />
             </div>
@@ -398,31 +453,12 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
               onChange={(e) => setStatusFilter(e.target.value as 'ALL' | EmployeeStatus)}
               className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] font-body text-body-md focus:border-[#0052CC] focus:outline-none"
             >
-              <option value="ALL">Todos ({employees.length})</option>
+              <option value="ALL">Todos ({visibleEmployees.length})</option>
               <option value="Ativo">Ativos ({activeCount})</option>
-              <option value="Inativo">Inativos ({employees.length - activeCount})</option>
+              <option value="Inativo">Inativos ({visibleEmployees.length - activeCount})</option>
             </select>
           </label>
         </section>
-
-        {feedback && (
-          <div
-            role="status"
-            className="rounded-lg bg-[#0D2E1A] text-[#2CE62C] px-4 py-3 border border-[#18B818]/40 flex items-center justify-between gap-3"
-          >
-            <div className="flex items-center gap-2.5">
-              <Icon name="check_circle" filled className="text-[20px] shrink-0" />
-              <p className="font-body text-body-md">{feedback}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="font-label text-label-md underline shrink-0"
-            >
-              Fechar
-            </button>
-          </div>
-        )}
 
         {/* Listagem */}
         <section
@@ -445,7 +481,7 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
                     <tr className="border-b border-[#1D3549] text-[var(--text-secondary)] bg-[#0A1926]">
                       <th className="py-3 px-4 font-label text-label-sm">Nome</th>
                       <th className="py-3 px-4 font-label text-label-sm">Cargo</th>
-                      <th className="py-3 px-4 font-label text-label-sm">Login / E-mail</th>
+                      <th className="py-3 px-4 font-label text-label-sm">Usuário</th>
                       <th className="py-3 px-4 font-label text-label-sm">Status</th>
                       <th className="py-3 px-4 font-label text-label-sm text-right">Ações</th>
                     </tr>
@@ -473,6 +509,7 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
                               <span className="font-body text-label-sm text-[var(--text-secondary)]">
                                 {emp.telefone || 'Sem telefone'} · {permSummary.enabled}/
                                 {permSummary.total} permissões
+                                {emp.authLinked === false ? ' · Aguardando vínculo Auth' : ''}
                               </span>
                             </div>
                           </td>
@@ -484,7 +521,7 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
                             </span>
                           </td>
                           <td className="py-3.5 px-4 font-mono text-label-md text-slate-200">
-                            {emp.email}
+                            {extrairUsuario(emp.email)}
                           </td>
                           <td className="py-3.5 px-4">
                             <span
@@ -560,11 +597,12 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
                             )}
                           </div>
                           <span className="font-mono text-label-sm text-slate-300 break-all">
-                            {emp.email}
+                            {extrairUsuario(emp.email)}
                           </span>
                           <span className="font-body text-label-sm text-[var(--text-secondary)]">
                             {emp.telefone || 'Sem telefone'} · {permSummary.enabled}/
                             {permSummary.total} permissões
+                            {emp.authLinked === false ? ' · Aguardando vínculo Auth' : ''}
                           </span>
                         </div>
                         <span
@@ -677,6 +715,24 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
                 </div>
               )}
 
+              {signupDisabledNotice && (
+                <div
+                  role="status"
+                  className="rounded-md bg-[#2A1F0A] text-[#FDE68A] border border-[#F59E0B]/40 p-3.5 flex items-start gap-2.5"
+                >
+                  <Icon name="shield" className="text-[18px] text-[#FBBF24] shrink-0 mt-0.5" />
+                  <div className="flex flex-col gap-1 font-body text-label-sm leading-relaxed">
+                    <p className="font-medium text-[#FEF3C7]">
+                      Cadastro público desativado no Supabase Auth
+                    </p>
+                    <p>
+                      Por segurança em produção (<code className="text-[#FDE68A]">Allow new users to sign up</code> desativado), crie o login deste colaborador diretamente no painel do Supabase em{' '}
+                      <strong className="text-white">Authentication → Users</strong>. Ele aparecerá automaticamente aqui na aba <strong className="text-white">Equipe</strong> para que você edite cargo e permissões.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-[#F4F7F9]">Nome completo</span>
                 <input
@@ -720,15 +776,19 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-md text-[#F4F7F9]">E-mail / Login</span>
+                  <span className="font-label text-label-md text-[#F4F7F9]">Usuário de Acesso</span>
                   <input
-                    type="email"
+                    type="text"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="colaborador@truckcenterbr101.com.br"
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[#0052CC] focus:outline-none"
+                    autoCapitalize="characters"
+                    value={usuarioAcesso}
+                    onChange={(e) => setUsuarioAcesso(e.target.value)}
+                    placeholder="Ex: JOAO.SILVA"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-mono text-label-md uppercase focus:border-[#0052CC] focus:outline-none"
                   />
+                  <span className="font-body text-[11px] text-[var(--text-secondary)]">
+                    Obrigatório usar ponto (ex: NOME.SOBRENOME).
+                  </span>
                 </label>
 
                 <label className="flex flex-col gap-1">
@@ -747,48 +807,80 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
                 </label>
               </div>
 
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-label-md text-[#F4F7F9]">
-                  {editingEmployee ? 'Nova senha provisória (opcional)' : 'Senha provisória'}
-                </span>
-                <div className="relative flex items-center">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required={!editingEmployee}
-                    value={senhaProvisoria}
-                    onChange={(e) => setSenhaProvisoria(e.target.value)}
-                    placeholder={
-                      editingEmployee
-                        ? 'Deixe em branco para manter a senha atual'
-                        : 'Digite uma senha provisória de acesso'
-                    }
-                    className="w-full min-h-[42px] pl-3 pr-10 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-mono text-label-md focus:border-[#0052CC] focus:outline-none"
+              {editingEmployee ? (
+                <div className="rounded-md bg-[#06111A] border border-[#1D3549] px-3.5 py-3 flex items-start gap-2.5 text-[var(--text-secondary)]">
+                  <Icon
+                    name={editingEmployee.authLinked === false ? 'link_off' : 'verified_user'}
+                    className={`text-[18px] shrink-0 mt-0.5 ${
+                      editingEmployee.authLinked === false ? 'text-[#FBBF24]' : 'text-[#2CE62C]'
+                    }`}
                   />
-                  <button
-                    type="button"
-                    aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-2 bg-transparent border-0 p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors inline-flex items-center justify-center"
-                  >
-                    <Icon
-                      name={showPassword ? 'visibility_off' : 'visibility'}
-                      className="text-[18px]"
-                    />
-                  </button>
+                  <div className="flex flex-col gap-1 font-body text-label-sm">
+                    <p className="text-[#E2E8F0]">
+                      {editingEmployee.authLinked === false
+                        ? 'Pré-cadastro ainda sem usuário vinculado no Supabase Auth.'
+                        : 'Conta vinculada ao Supabase Auth (auth_user_id preservado automaticamente na edição).'}
+                    </p>
+                    <p>
+                      {editingEmployee.authLinked === false
+                        ? 'Ao criar este e-mail em Authentication → Users no Supabase, o trigger on_auth_user_created_employee fará o vínculo automático.'
+                        : 'Alterações de nome, telefone, cargo, status ou permissões não modificam o vínculo Auth nem a senha do colaborador.'}
+                    </p>
+                    {cargo !== editingEmployee.cargo && cargo !== 'Administrador / Chefe' && (
+                      <p className="text-[#93C5FD]">
+                        Como o cargo foi alterado para <strong>{cargo}</strong>, as permissões serão ajustadas ao padrão do novo cargo (personalizáveis depois no cadeado).
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <span className="font-body text-label-sm text-[var(--text-secondary)]">
-                  Fluxo de acesso local preparado para integração futura com Supabase Auth.
-                </span>
-              </label>
+              ) : (
+                <>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-md text-[#F4F7F9]">
+                      Senha inicial de acesso
+                    </span>
+                    <div className="relative flex items-center">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={senhaProvisoria}
+                        onChange={(e) => setSenhaProvisoria(e.target.value)}
+                        placeholder="Mínimo de 6 caracteres"
+                        className="w-full min-h-[42px] pl-3 pr-10 py-2 rounded-md bg-[#06111A] border border-[#1D3549] text-[#F4F7F9] placeholder:text-[var(--text-secondary)]/70 font-mono text-label-md focus:border-[#0052CC] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute right-2 bg-transparent border-0 p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors inline-flex items-center justify-center"
+                      >
+                        <Icon
+                          name={showPassword ? 'visibility_off' : 'visibility'}
+                          className="text-[18px]"
+                        />
+                      </button>
+                    </div>
+                  </label>
 
-              {!editingEmployee && cargo !== 'Administrador / Chefe' && (
-                <div className="rounded-md bg-[#06111A] border border-[#1D3549] px-3 py-2.5 flex items-center gap-2 text-[var(--text-secondary)]">
-                  <Icon name="info" className="text-[18px] text-[#93C5FD] shrink-0" />
-                  <p className="font-body text-label-sm">
-                    As permissões iniciais seguirão o perfil padrão de{' '}
-                    <strong className="text-[#F4F7F9]">{cargo}</strong>. Você pode personalizá-las no botão de cadeado após salvar.
-                  </p>
-                </div>
+                  <div className="rounded-md bg-[#06111A] border border-[#1D3549] px-3.5 py-3 flex items-start gap-2.5 text-[var(--text-secondary)]">
+                    <Icon name="info" className="text-[18px] text-[#93C5FD] shrink-0 mt-0.5" />
+                    <div className="flex flex-col gap-1 font-body text-label-sm leading-relaxed">
+                      <p>
+                        Ao salvar, o login será criado diretamente no Supabase Auth sem desconectar sua sessão e sincronizado automaticamente com <code className="text-[#93C5FD]">public.employees</code> com o cargo e as permissões selecionados (a senha nunca é salva na tabela da equipe).
+                      </p>
+                      <p className="text-[11px] text-[var(--text-secondary)]/85">
+                        Nota de segurança: se o cadastro público estiver desativado no Supabase Auth em produção, crie o login em <em>Authentication → Users</em> e ajuste cargo e permissões aqui na aba <strong>Equipe</strong>.
+                      </p>
+                      {cargo !== 'Administrador / Chefe' && (
+                        <p>
+                          Permissões iniciais conforme o perfil padrão de{' '}
+                          <strong className="text-[#F4F7F9]">{cargo}</strong> (editáveis no cadeado).
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </>
               )}
 
               <footer className="pt-3 border-t border-[#1D3549] flex items-center justify-end gap-3">
@@ -853,6 +945,16 @@ export const FuncionariosView: React.FC<FuncionariosViewProps> = ({
             </header>
 
             <div className="p-5 flex flex-col gap-4">
+              {permError && (
+                <div
+                  role="alert"
+                  className="rounded-md bg-[#3D1216] text-[#FCA5A5] border border-[#F87171]/40 p-3 flex items-center gap-2"
+                >
+                  <Icon name="error" className="text-[18px] shrink-0" />
+                  <p className="font-body text-label-md">{permError}</p>
+                </div>
+              )}
+
               {isTargetMasterAdmin && (
                 <div className="rounded-lg bg-[#0E2B52]/60 border border-[#1A73E8]/40 px-4 py-3 flex items-center gap-2.5 text-[#93C5FD]">
                   <Icon name="admin_panel_settings" className="text-[20px] shrink-0" />

@@ -6,17 +6,20 @@ import {
   Customer,
   Employee,
   EmployeeRole,
-  EmployeeStatus,
   FinancialTransaction,
   Orcamento,
   OsBudgetItem,
   OsStage,
   PaymentMethod,
   PaymentMethodType,
+  PortalServiceCardConfig,
+  PortalServiceCardIcon,
   RecurrenceFrequency,
   RecurringExpenseRule,
   ServiceOrder,
   ShowcaseServiceItem,
+  SiteContentConfig,
+  SiteHeroMetric,
   SlotOrigin,
   SlotStatus,
   StructureHighlight,
@@ -26,7 +29,13 @@ import {
   WorkshopSettings,
   PurchaseRecord,
 } from '../types';
-import { APP_MAX_OPERATING_TIME, APP_MIN_OPERATING_TIME, formatDateBR } from '../utils/format';
+import {
+  APP_MAX_OPERATING_TIME,
+  APP_MIN_OPERATING_TIME,
+  formatDateBR,
+  formatWorkshopFullAddress,
+  normalizeOperatingHours,
+} from '../utils/format';
 
 export const EMPTY_WORKSHOP_SETTINGS: WorkshopSettings = {
   nome: 'TRUCK CENTER BR101',
@@ -48,6 +57,234 @@ export const EMPTY_WORKSHOP_SETTINGS: WorkshopSettings = {
   garantiaTexto: '',
   logoUrl: '/logo-truck-center.jpeg',
 };
+
+export const DEFAULT_HERO_KICKER = 'BR-101 · Atendimento Pesado & Frotas';
+export const DEFAULT_HERO_TITLE = 'Manutenção Pesada, Diagnóstico e Performance na BR-101';
+export const DEFAULT_HERO_SUBTITLE =
+  'Engenharia diesel, freios pneumáticos e eletrônica embarcada para frotistas e caminhoneiros autônomos que exigem precisão técnica e retorno rápido à rodovia.';
+export const DEFAULT_SHOWCASE_TITLE = 'Estrutura Industrial & Padrão Técnico';
+export const DEFAULT_SHOWCASE_SUBTITLE =
+  'Tecnologia de diagnóstico, ferramental pesado e pátio estruturado para manter sua frota rodando com previsibilidade.';
+
+export const DEFAULT_HERO_METRICS: SiteHeroMetric[] = [
+  {
+    label: '01 / Frota & Carga',
+    value: 'Linha Pesada',
+    sublabel: 'Caminhões, carretas e utilitários',
+  },
+  {
+    label: '02 / Telemetria',
+    value: 'Scanner Diesel',
+    sublabel: 'Diagnóstico eletrônico avançado',
+  },
+  {
+    label: '03 / Infraestrutura',
+    value: 'Pátio Amplo',
+    sublabel: 'Acesso direto para carretas na BR-101',
+  },
+];
+
+export const DEFAULT_PORTAL_SERVICE_CARDS: PortalServiceCardConfig[] = [
+  {
+    id: 'srv-card-1',
+    codigo: '01.',
+    titulo: 'Mecânica Diesel Pesada',
+    specs: 'Motores Diesel · Transmissão · Diferencial · Embreagem',
+    descricao:
+      'Intervenção técnica completa em motores diesel, cabeçotes, turbocompressores, caixas de câmbio e diferenciais para cavalos mecânicos, trucks e utilitários.',
+    icone: 'wrench',
+    ativo: true,
+    preSelecionarAgendamento: true,
+    servicoRelacionado: '',
+    destaque: true,
+  },
+  {
+    id: 'srv-card-2',
+    codigo: '02.',
+    titulo: 'Freios Pneumáticos e Suspensão',
+    specs: 'Válvulas · Cuícas · Feixes de Molas · Embuchamento',
+    descricao:
+      'Revisão rigorosa de circuitos pneumáticos, tambores, lonas, bolsas de ar, amortecedores e eixos para frenagem segura sob carga máxima.',
+    icone: 'disc',
+    ativo: true,
+    preSelecionarAgendamento: true,
+    servicoRelacionado: '',
+    destaque: false,
+  },
+  {
+    id: 'srv-card-3',
+    codigo: '03.',
+    titulo: 'Elétrica e Injeção Eletrônica',
+    specs: 'Scanner Diesel · Unidades Injetoras · ARLA 32 · Chicotes',
+    descricao:
+      'Leitura computadorizada de módulos eletrônicos, calibração de injeção, diagnóstico de sensores, alternadores e partida pesada.',
+    icone: 'cpu',
+    ativo: true,
+    preSelecionarAgendamento: true,
+    servicoRelacionado: '',
+    destaque: false,
+  },
+  {
+    id: 'srv-card-4',
+    codigo: '04.',
+    titulo: 'Revisão Preventiva e Troca de Óleo',
+    specs: 'Lubrificantes Homologados · Filtros · Checklist de Frota',
+    descricao:
+      'Manutenção programada de motor, câmbio e diferencial com lubrificantes especificados e inspeção multiponto para evitar paradas não planejadas na BR-101.',
+    icone: 'droplets',
+    ativo: true,
+    preSelecionarAgendamento: true,
+    servicoRelacionado: '',
+    destaque: true,
+  },
+  {
+    id: 'srv-card-5',
+    codigo: '05.',
+    titulo: 'Alinhamento e Balanceamento Pesado',
+    specs: 'Geometria de Eixos · Cambagem · Estabilidade Direcional · Economia de Pneus',
+    descricao:
+      'Alinhamento técnico de múltiplos eixos e balanceamento de precisão para reduzir desgaste irregular de pneus e consumo de diesel.',
+    icone: 'gauge',
+    ativo: true,
+    preSelecionarAgendamento: true,
+    servicoRelacionado: '',
+    destaque: false,
+  },
+];
+
+export const DEFAULT_STRUCTURE_HIGHLIGHTS: StructureHighlight[] = [
+  {
+    id: 'hl-default-1',
+    titulo: 'Boxes Amplos para Carretas',
+    descricao:
+      'Pátio estruturado às margens da BR-101 para manobra direta de cavalos mecânicos, bitrens, trucks e utilitários.',
+    icone: 'local_shipping',
+  },
+  {
+    id: 'hl-default-2',
+    titulo: 'Menos Tempo Parado',
+    descricao:
+      'Diagnóstico assertivo e fluxo ágil de orçamento para devolver seu caminhão à rodovia no menor prazo possível.',
+    icone: 'schedule',
+  },
+  {
+    id: 'hl-default-3',
+    titulo: 'Garantia Documentada',
+    descricao:
+      'Peças de procedência, execução técnica padronizada e garantia formalizada na Ordem de Serviço.',
+    icone: 'verified',
+  },
+  {
+    id: 'hl-default-4',
+    titulo: 'Acompanhamento Online',
+    descricao:
+      'Consulte cada etapa da manutenção pelo celular usando seu WhatsApp e PIN de 4 dígitos em tempo real.',
+    icone: 'smartphone',
+  },
+];
+
+export function createDefaultSiteContent(
+  settings?: WorkshopSettings | null,
+  legacyShowcaseTitle?: string,
+  legacyShowcaseSubtitle?: string
+): SiteContentConfig {
+  const hours = normalizeOperatingHours(settings?.horarioAbertura, settings?.horarioFechamento);
+  const addressFromSettings = settings ? formatWorkshopFullAddress(settings) : '';
+  return {
+    id: 'main',
+    heroKicker: DEFAULT_HERO_KICKER,
+    heroTitle: DEFAULT_HERO_TITLE,
+    heroSubtitle: DEFAULT_HERO_SUBTITLE,
+    heroMetrics: DEFAULT_HERO_METRICS.map((m) => ({ ...m })),
+    serviceCards: DEFAULT_PORTAL_SERVICE_CARDS.map((c) => ({ ...c })),
+    whatsappOficial: settings?.telefone?.trim() || '',
+    enderecoBr101:
+      addressFromSettings || 'Rodovia BR-101 · Acesso facilitado para linha pesada',
+    horarioAtendimento: `${hours.abertura} às ${hours.fechamento}`,
+    showcaseTitle: legacyShowcaseTitle?.trim() || DEFAULT_SHOWCASE_TITLE,
+    showcaseSubtitle: legacyShowcaseSubtitle?.trim() || DEFAULT_SHOWCASE_SUBTITLE,
+  };
+}
+
+const VALID_SERVICE_CARD_ICONS: PortalServiceCardIcon[] = [
+  'wrench',
+  'disc',
+  'cpu',
+  'droplets',
+  'gauge',
+  'shield',
+  'truck',
+  'zap',
+];
+
+export function mapSiteContentRow(
+  row: Record<string, unknown> | null | undefined,
+  settings?: WorkshopSettings | null,
+  legacyShowcaseTitle?: string,
+  legacyShowcaseSubtitle?: string
+): SiteContentConfig {
+  const defaults = createDefaultSiteContent(settings, legacyShowcaseTitle, legacyShowcaseSubtitle);
+  if (!row) return defaults;
+
+  const rawMetrics = Array.isArray(row.hero_metrics) ? row.hero_metrics : [];
+  const parsedMetrics: SiteHeroMetric[] =
+    rawMetrics.length > 0
+      ? rawMetrics.slice(0, 3).map((item, idx) => {
+          const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+          const fb = defaults.heroMetrics[idx] || { label: '', value: '', sublabel: '' };
+          return {
+            label: String(obj.label ?? '').trim() || fb.label,
+            value: String(obj.value ?? '').trim() || fb.value,
+            sublabel: String(obj.sublabel ?? '').trim() || fb.sublabel,
+          };
+        })
+      : defaults.heroMetrics;
+
+  while (parsedMetrics.length < 3) {
+    parsedMetrics.push({ ...defaults.heroMetrics[parsedMetrics.length] });
+  }
+
+  const rawCards = Array.isArray(row.service_cards) ? row.service_cards : [];
+  const parsedCards: PortalServiceCardConfig[] =
+    rawCards.length > 0
+      ? rawCards.map((item, idx) => {
+          const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+          const rawIcon = String(obj.icone ?? 'wrench') as PortalServiceCardIcon;
+          return {
+            id: String(obj.id ?? `srv-card-${idx + 1}`),
+            codigo: String(obj.codigo ?? `${String(idx + 1).padStart(2, '0')}.`),
+            titulo: String(obj.titulo ?? ''),
+            specs: String(obj.specs ?? ''),
+            descricao: String(obj.descricao ?? ''),
+            icone: VALID_SERVICE_CARD_ICONS.includes(rawIcon) ? rawIcon : 'wrench',
+            ativo: obj.ativo === undefined ? true : Boolean(obj.ativo),
+            preSelecionarAgendamento:
+              obj.preSelecionarAgendamento === undefined
+                ? true
+                : Boolean(obj.preSelecionarAgendamento),
+            servicoRelacionado: obj.servicoRelacionado
+              ? String(obj.servicoRelacionado)
+              : undefined,
+            destaque: Boolean(obj.destaque),
+          };
+        })
+      : defaults.serviceCards;
+
+  return {
+    id: String(row.id ?? 'main') || 'main',
+    heroKicker: String(row.hero_kicker ?? '').trim() || defaults.heroKicker,
+    heroTitle: String(row.hero_title ?? '').trim() || defaults.heroTitle,
+    heroSubtitle: String(row.hero_subtitle ?? '').trim() || defaults.heroSubtitle,
+    heroMetrics: parsedMetrics,
+    serviceCards: parsedCards,
+    whatsappOficial: String(row.whatsapp_oficial ?? '').trim() || defaults.whatsappOficial,
+    enderecoBr101: String(row.endereco_br101 ?? '').trim() || defaults.enderecoBr101,
+    horarioAtendimento:
+      String(row.horario_atendimento ?? '').trim() || defaults.horarioAtendimento,
+    showcaseTitle: String(row.showcase_title ?? '').trim() || defaults.showcaseTitle,
+    showcaseSubtitle: String(row.showcase_subtitle ?? '').trim() || defaults.showcaseSubtitle,
+  };
+}
 
 export function assertSupabaseOk<T>(
   res: { data: T; error: { message: string; code?: string } | null },
@@ -124,6 +361,11 @@ export function mapShowcaseItemRow(row: Record<string, unknown>): ShowcaseServic
     badge: (row.badge as string) || undefined,
     servicoRelacionado: (row.servico_relacionado as string) || undefined,
     destaqueAcao: (row.destaque_acao as 'green' | 'blue') || undefined,
+    preco:
+      row.preco !== null && row.preco !== undefined && Number.isFinite(Number(row.preco))
+        ? Number(row.preco)
+        : undefined,
+    ativo: row.ativo === undefined ? true : Boolean(row.ativo),
   };
 }
 
@@ -394,6 +636,7 @@ export function mapEmployeeRow(
     cargo,
     email: String(row.email ?? ''),
     telefone: String(row.telefone ?? ''),
+    authLinked: row.auth_user_id !== undefined ? Boolean(row.auth_user_id) : undefined,
     status: row.status === 'Inativo' ? 'Inativo' : 'Ativo',
     permissoes: normalizePermissionsFn(row.permissoes as Partial<UserPermissions>, cargo),
     criadoEm: (row.criado_em as string) || undefined,

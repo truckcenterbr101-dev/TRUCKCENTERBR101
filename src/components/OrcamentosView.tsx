@@ -39,6 +39,7 @@ import {
 } from '../utils/formatters';
 import { Icon } from './Icon';
 import { QuickCustomerModal, QuickCustomerPayload } from './QuickCustomerModal';
+import { useToast } from './ToastProvider';
 
 interface OrcamentosViewProps {
   budgets: Orcamento[];
@@ -96,6 +97,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
   onEditOrder,
   permissions = FULL_ADMIN_PERMISSIONS,
 }) => {
+  const { toast } = useToast();
   const canCreateEdit = permissions.orcamentos.criarEditar;
   const canApprove = permissions.orcamentos.aprovarConverter;
   const canDelete = permissions.orcamentos.excluir;
@@ -108,9 +110,6 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
 
   const [statusFilter, setStatusFilter] = useState<BudgetFilterKey>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [feedback, setFeedback] = useState<{ text: string; osId?: string; osNumber?: string } | null>(
-    null
-  );
   const [budgetToDelete, setBudgetToDelete] = useState<Orcamento | null>(null);
 
   // Modal Criar / Editar Orçamento
@@ -511,11 +510,11 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
       });
       setModalOpen(false);
       setEditingBudget(null);
-      setFeedback({
-        text: editingBudget
+      toast.success(
+        editingBudget
           ? `Orçamento ORC #${saved.number} (${displayPlateBR(saved.placa)}) atualizado com sucesso.`
-          : `Orçamento ORC #${saved.number} criado para ${saved.cliente} (${displayPlateBR(saved.placa)}).`,
-      });
+          : `Orçamento ORC #${saved.number} criado para ${saved.cliente} (${displayPlateBR(saved.placa)}).`
+      );
     } finally {
       setSaving(false);
     }
@@ -528,18 +527,21 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
       onEditOrder(res.order.id);
       return;
     }
-    setFeedback({
-      text: `Orçamento ORC #${budget.number} aprovado e convertido na OS #${res.order.number} no Pátio!`,
-      osId: res.order.id,
-      osNumber: res.order.number,
-    });
+    const createdOrder = res.order;
+    toast.success(
+      `Orçamento ORC #${budget.number} aprovado e convertido na OS #${createdOrder.number} no Pátio!`,
+      canViewPatio
+        ? {
+            actionLabel: `Abrir OS #${createdOrder.number} →`,
+            onAction: () => onEditOrder(createdOrder.id),
+          }
+        : undefined
+    );
   };
 
   const handleMarkRejected = async (budget: Orcamento) => {
     await onUpdateBudgetStatus(budget.id, 'Recusado');
-    setFeedback({
-      text: `Orçamento ORC #${budget.number} (${budget.placa}) marcado como Recusado.`,
-    });
+    toast.success(`Orçamento ORC #${budget.number} (${budget.placa}) marcado como Recusado.`);
   };
 
   const buildWhatsappUrl = (budget: Orcamento): string | null => {
@@ -712,36 +714,6 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
           </button>
         </div>
       </section>
-
-      {feedback && (
-        <div
-          role="status"
-          className="rounded-lg bg-[#0D2E1A] text-[#2CE62C] px-4 py-3 border border-[#18B818]/40 flex flex-wrap items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2.5">
-            <Icon name="check_circle" filled className="text-[20px] shrink-0" />
-            <p className="font-body text-body-md">{feedback.text}</p>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            {feedback.osId && canViewPatio && (
-              <button
-                type="button"
-                onClick={() => onEditOrder(feedback.osId!)}
-                className="px-3 py-1.5 rounded bg-[#18B818] text-[#041508] font-label text-label-sm hover:bg-[#1FD01F]"
-              >
-                Abrir OS #{feedback.osNumber} →
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="font-label text-label-md underline"
-            >
-              Fechar
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Listagem */}
       {filteredBudgets.length === 0 ? (
@@ -1674,8 +1646,9 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                 type="button"
                 onClick={async () => {
                   await onDeleteBudget(budgetToDelete.id);
+                  const deletedNum = budgetToDelete.number;
                   setBudgetToDelete(null);
-                  setFeedback({ text: `Orçamento ORC #${budgetToDelete.number} excluído.` });
+                  toast.success(`Orçamento ORC #${deletedNum} excluído.`);
                 }}
                 className="min-h-[42px] px-5 py-2 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-medium font-label text-label-lg transition-colors"
               >

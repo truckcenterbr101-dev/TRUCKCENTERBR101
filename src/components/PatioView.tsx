@@ -28,6 +28,7 @@ import {
 import { CashierSettleModal } from './CashierSettleModal';
 import { Icon } from './Icon';
 import { PainelPeriod } from './PainelView';
+import { useToast } from './ToastProvider';
 
 interface PatioViewProps {
   orders: ServiceOrder[];
@@ -35,8 +36,6 @@ interface PatioViewProps {
   paymentMethods?: PaymentMethod[];
   workshopName?: string;
   initialFilter?: { key: OsFilterKey; period?: PainelPeriod | null; nonce: number } | null;
-  saveNotice?: string | null;
-  onClearSaveNotice?: () => void;
   onEditOrder: (osId: string) => void;
   onPrintOrder: (order: ServiceOrder) => void;
   onAdvanceOrderStage: (osId: string, nextStatus: OsStage) => Promise<void>;
@@ -78,8 +77,6 @@ export const PatioView: React.FC<PatioViewProps> = ({
   paymentMethods = DEFAULT_PAYMENT_METHODS,
   workshopName = 'TRUCK CENTER BR101',
   initialFilter,
-  saveNotice,
-  onClearSaveNotice,
   onEditOrder,
   onPrintOrder,
   onAdvanceOrderStage,
@@ -89,6 +86,7 @@ export const PatioView: React.FC<PatioViewProps> = ({
   onOpenNewBudget,
   permissions = FULL_ADMIN_PERMISSIONS,
 }) => {
+  const { toast } = useToast();
   const canCreateOs = permissions.patio.abrirOs;
   const canCreateBudget = Boolean(onOpenNewBudget) && permissions.orcamentos.criarEditar;
   const canEditOs = permissions.patio.editarOs;
@@ -120,7 +118,6 @@ export const PatioView: React.FC<PatioViewProps> = ({
 
   const [orderToDelete, setOrderToDelete] = useState<ServiceOrder | null>(null);
   const [choiceModalOpen, setChoiceModalOpen] = useState(false);
-  const [localFeedback, setLocalFeedback] = useState<string | null>(null);
   const [statusDropdown, setStatusDropdown] = useState<{
     osId: string;
     top: number;
@@ -385,7 +382,7 @@ export const PatioView: React.FC<PatioViewProps> = ({
     setStatusDropdown(null);
     if (os.status === nextStatus) return;
     await onAdvanceOrderStage(os.id, nextStatus);
-    setLocalFeedback(`OS #${os.number} (${os.placa}) atualizada para "${label}".`);
+    toast.success(`OS #${os.number} (${os.placa}) atualizada para "${label}".`);
   };
 
   const renderStatusControl = (os: ServiceOrder, badgeTextSize = 'text-[11px] lg:text-label-sm') => {
@@ -433,8 +430,6 @@ export const PatioView: React.FC<PatioViewProps> = ({
       </div>
     );
   };
-
-  const bannerMessage = localFeedback || saveNotice;
 
   return (
     <div className="flex flex-col gap-5 w-full">
@@ -659,28 +654,6 @@ export const PatioView: React.FC<PatioViewProps> = ({
           </div>
         </form>
       </section>
-
-      {bannerMessage && (
-        <div
-          role="status"
-          className="rounded-lg bg-[#0D2E1A] text-[#2CE62C] px-4 py-3 border border-[#18B818]/40 flex items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2.5">
-            <Icon name="check_circle" filled className="text-[20px] shrink-0" />
-            <p className="font-body text-body-md">{bannerMessage}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setLocalFeedback(null);
-              if (onClearSaveNotice) onClearSaveNotice();
-            }}
-            className="font-label text-label-md underline shrink-0"
-          >
-            Fechar
-          </button>
-        </div>
-      )}
 
       {/* 4. Listagem / Cards de OS */}
       {filteredOrders.length === 0 ? (
@@ -1130,7 +1103,7 @@ export const PatioView: React.FC<PatioViewProps> = ({
               if (calc.valorDesconto > 0) details.push(`Desc.: -${formatBRL(calc.valorDesconto)}`);
               if (calc.valorTaxa > 0) details.push(`Taxa: -${formatBRL(calc.valorTaxa)}`);
               const suffix = details.length > 0 ? ` (${details.join(' · ')})` : '';
-              setLocalFeedback(
+              toast.success(
                 action === 'updated'
                   ? `Lançamento da OS #${cashierOsTarget.number} atualizado no Caixa: líquido ${formatBRL(calc.valorLiquido)}${suffix}.`
                   : `OS #${cashierOsTarget.number} lançada no Caixa: líquido ${formatBRL(calc.valorLiquido)} · ${formaPagamento}${suffix}.`

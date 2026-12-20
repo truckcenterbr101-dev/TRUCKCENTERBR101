@@ -16,6 +16,7 @@ import {
   RecurringExpenseRule,
   ServiceOrder,
   ShowcaseServiceItem,
+  SiteContentConfig,
   StructureHighlight,
   UserPermissions,
   WorkshopSettings,
@@ -103,6 +104,7 @@ export function useWorkshopStore() {
       showcaseSubtitle: string;
       highlights: StructureHighlight[];
       showcaseItems: ShowcaseServiceItem[];
+      siteContent?: SiteContentConfig;
     }) =>
       runAction(async () => {
         const next = await oficinaService.updateShowcaseConfig(payload);

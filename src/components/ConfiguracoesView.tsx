@@ -14,6 +14,7 @@ import {
 } from '../utils/formatters';
 import { convertImageToWebP } from '../utils/imageUtils';
 import { Icon } from './Icon';
+import { useToast } from './ToastProvider';
 
 interface ConfiguracoesViewProps {
   settings: WorkshopSettings;
@@ -32,6 +33,7 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
   permissions = FULL_ADMIN_PERMISSIONS,
   onUpdateSettings,
 }) => {
+  const { toast } = useToast();
   const canEdit = permissions.configuracoes.editarOficina;
   const [draftSettings, setDraftSettings] = useState<WorkshopSettings>(settings);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -40,7 +42,6 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
   const [isOptimizingWatermark, setIsOptimizingWatermark] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     setDraftSettings(settings);
@@ -88,9 +89,11 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
       };
       await onUpdateSettings(sanitized);
       setIsModalOpen(false);
-      setFeedback(
+      toast.success(
         'Alterações salvas! Portal do Cliente, menu lateral e Comprovante A4 atualizados automaticamente.'
       );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Erro ao salvar configurações.');
     } finally {
       setIsSaving(false);
     }
@@ -149,25 +152,6 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
         </p>
       </div>
 
-      {feedback && (
-        <div
-          role="status"
-          className="rounded-lg bg-[#0D2E1A] text-[var(--color-green-bright)] p-gutter-md border border-[var(--color-green)]/40 flex items-center justify-between gap-gutter-sm w-full"
-        >
-          <div className="flex items-center gap-gutter-sm">
-            <Icon name="check_circle" filled className="text-[20px] shrink-0" />
-            <p className="font-body text-body-md">{feedback}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="rounded-lg bg-transparent border border-white/10 px-3 py-1.5 font-label text-label-md text-slate-200 hover:bg-white/5 hover:border-white/20 transition-colors shrink-0"
-          >
-            Fechar
-          </button>
-        </div>
-      )}
-
       {/* Card Principal de Visualização em 2 Colunas */}
       <article className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-color)] p-gutter-xl shadow-sm w-full flex flex-col gap-gutter-xl">
         <header className="flex items-center justify-between gap-gutter-md pb-gutter-lg border-b border-[var(--border-color)]">
@@ -189,7 +173,6 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                setFeedback(null);
                 setImageError(null);
                 setDraftSettings(settings);
                 setIsModalOpen(true);
@@ -267,6 +250,8 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
                     <img
                       src={settings.marcaDaguaImagemUrl}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       className="w-7 h-7 rounded border border-[var(--border-color)] object-contain bg-white/90 p-0.5 shrink-0"
                     />
                   )}
@@ -294,6 +279,8 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
                 <img
                   src={settings.logoUrl || '/logo-truck-center.jpeg'}
                   alt={settings.nome}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     e.currentTarget.src = '/logo-truck-center.jpeg';
@@ -604,6 +591,8 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
                           <img
                             src={draftSettings.marcaDaguaImagemUrl}
                             alt=""
+                            loading="lazy"
+                            decoding="async"
                             className="w-10 h-10 rounded border border-[var(--border-color)] object-contain bg-white p-0.5 shrink-0"
                           />
                         )}
@@ -661,6 +650,8 @@ export const ConfiguracoesView: React.FC<ConfiguracoesViewProps> = ({
                       <img
                         src={draftSettings.logoUrl || '/logo-truck-center.jpeg'}
                         alt={draftSettings.nome}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                         onError={(e) => {
                           e.currentTarget.src = '/logo-truck-center.jpeg';

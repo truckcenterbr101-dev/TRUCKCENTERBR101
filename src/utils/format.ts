@@ -85,7 +85,9 @@ export function getOsTotals(
 
 export function downloadCSV(filename: string, rows: string[][]): void {
   const escapeCell = (cell: string) => {
-    const str = String(cell ?? '').replace(/"/g, '""');
+    const raw = String(cell ?? '');
+    const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    const str = neutralized.replace(/"/g, '""');
     return `"${str}"`;
   };
   const csvContent =
@@ -125,8 +127,15 @@ export function formatWorkshopFullAddress(
 export function formatInstagramUrl(instagram?: string): string | null {
   const raw = (instagram || '').trim();
   if (!raw) return null;
-  if (/^https?:\/\//i.test(raw)) return raw;
-  const handle = raw.replace(/^@+/, '');
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
+    } catch {
+      return null;
+    }
+  }
+  const handle = raw.replace(/^@+/, '').replace(/[^a-zA-Z0-9._]/g, '');
   return handle ? `https://instagram.com/${handle}` : null;
 }
 

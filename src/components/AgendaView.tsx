@@ -35,6 +35,7 @@ import {
 } from '../utils/formatters';
 import { Icon } from './Icon';
 import { QuickCustomerModal, QuickCustomerPayload } from './QuickCustomerModal';
+import { useToast } from './ToastProvider';
 
 interface AgendaViewProps {
   slots: AgendaSlot[];
@@ -144,6 +145,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   onEditOrder,
   permissions = FULL_ADMIN_PERMISSIONS,
 }) => {
+  const { toast } = useToast();
   const canEdit = permissions.agenda.criarEditar;
   const canBlock = permissions.agenda.bloquearHorarios;
   const canCancel = permissions.agenda.cancelar;
@@ -172,8 +174,6 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   const [appliedQuery, setAppliedQuery] = useState('');
   const [appliedListDate, setAppliedListDate] = useState(''); // vazio = todas as datas no modo Lista
   const [appliedStatus, setAppliedStatus] = useState<StatusFilterValue>('Todas');
-
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   // Modal de Ações Rápidas (ao clicar em um agendamento)
   const [quickActionSlotId, setQuickActionSlotId] = useState<string | null>(null);
@@ -601,7 +601,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     }
     setSelectedDateISO(formDateISO);
     const isNewCustomer = selectedCustomerId === CUSTOM_CUSTOMER_OPTION || customers.length === 0;
-    setFeedback(
+    toast.success(
       editingSlot
         ? `Agendamento de ${nextSlot.cliente} (${displayPlateBR(nextSlot.placa || '')}) atualizado para ${formatDateBR(formDateISO)} às ${timeInput}.`
         : `Agendamento salvo para ${displayPlateBR(nextSlot.placa || '')} em ${formatDateBR(formDateISO)} às ${timeInput}.${
@@ -692,7 +692,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     }
 
     if (slotsToBlock.length === 0 && skippedOccupied > 0) {
-      setFeedback(
+      toast.error(
         'Nenhum horário foi bloqueado porque todos os horários selecionados já possuem agendamentos.'
       );
     } else {
@@ -704,7 +704,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         selectedBlockDates.length === 1
           ? `em ${formatDateBR(selectedBlockDates[0])}`
           : `em ${selectedBlockDates.length} dias selecionados`;
-      setFeedback(
+      toast.success(
         `${slotsToBlock.length} horário(s) bloqueado(s) ${rangeLabel} ${daysLabel}${
           skippedOccupied > 0
             ? ` (${skippedOccupied} horário(s) já ocupado(s) foram preservados)`
@@ -722,7 +722,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
       time: slot.time,
       status: 'livre',
     });
-    setFeedback(`Horário das ${slot.time} em ${formatDateBR(slot.dateISO)} desbloqueado.`);
+    toast.success(`Horário das ${slot.time} em ${formatDateBR(slot.dateISO)} desbloqueado.`);
   };
 
   // Ações rápidas de status / conversão OS / cancelamento
@@ -735,7 +735,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
       status: 'ocupado',
       agendaStatus: nextAgendaStatus,
     });
-    setFeedback(
+    toast.success(
       `Agendamento de ${slot.cliente || slot.placa} (${slot.time}) atualizado para "${nextAgendaStatus}".`
     );
   };
@@ -748,7 +748,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     }
     const os = await onConfirmSlotToOs(slot.id);
     if (os) {
-      setFeedback(`OS #${os.number} (${os.placa}) aberta no Pátio e vinculada ao agendamento!`);
+      toast.success(`OS #${os.number} (${os.placa}) aberta no Pátio e vinculada ao agendamento!`);
     }
   };
 
@@ -778,7 +778,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           ? `${linkedOrder.notaProgresso} | Agendamento cancelado na Agenda e OS encerrada.`
           : 'Agendamento cancelado na Agenda e OS encerrada.',
       });
-      setFeedback(
+      toast.success(
         `Agendamento das ${target.time} cancelado e OS #${linkedOrder.number} encerrada no Pátio.`
       );
       return;
@@ -789,7 +789,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
       return;
     }
 
-    setFeedback(
+    toast.success(
       `Agendamento das ${target.time} marcado como Cancelado e horário liberado.${
         linkedOrder ? ` OS #${linkedOrder.number} mantida no Pátio.` : ''
       }`
@@ -1089,25 +1089,6 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         </form>
       </section>
 
-      {feedback && (
-        <div
-          role="status"
-          className="rounded-lg bg-[#0D2E1A] text-[#2CE62C] px-4 py-3 border border-[#18B818]/40 flex items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2.5">
-            <Icon name="check_circle" filled className="text-[20px] shrink-0" />
-            <p className="font-body text-body-md">{feedback}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="font-label text-label-md underline shrink-0"
-          >
-            Fechar
-          </button>
-        </div>
-      )}
-
       {/* 4. Visualizações Interativas */}
       {viewMode === 'dia' && (
         <section
@@ -1134,7 +1115,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                setFeedback(`Agenda de ${formatDateBR(selectedDateISO)} atualizada.`);
+                toast.success(`Agenda de ${formatDateBR(selectedDateISO)} atualizada.`);
               }}
               className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg bg-transparent border border-white/10 text-slate-200 hover:bg-white/5 hover:border-white/20 font-label text-label-md transition-colors self-start sm:self-auto"
             >

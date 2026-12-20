@@ -36,6 +36,7 @@ import {
 } from '../utils/formatters';
 import { CashierSettleModal } from './CashierSettleModal';
 import { Icon } from './Icon';
+import { useToast } from './ToastProvider';
 
 interface EditOsViewProps {
   order: ServiceOrder;
@@ -106,10 +107,10 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
     whatsapp: formatPhoneBR(order.whatsapp),
     ano: order.ano && order.ano !== '-' ? formatVehicleYear(order.ano) : '',
   });
+  const { toast } = useToast();
   const [plateError, setPlateError] = useState('');
   const [phoneError, setPhoneError] = useState('');
   const [yearError, setYearError] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [selectedCatalogServiceId, setSelectedCatalogServiceId] = useState<string>(
     services[0]?.id || ''
@@ -241,7 +242,7 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
     } else {
       await onSave(nextOrder);
     }
-    setFeedback(`Etapa da OS atualizada para "${label}".`);
+    toast.success(`Etapa da OS atualizada para "${label}".`);
   };
 
   const handleToggleChecklist = async (idx: number) => {
@@ -300,7 +301,7 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
     if (onSaveSuccess) {
       onSaveSuccess();
     } else {
-      setFeedback('Alterações salvas');
+      toast.success('Alterações salvas com sucesso.');
     }
   };
 
@@ -647,24 +648,6 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
 
       {/* Conteúdo Principal */}
       <main className="flex-1 w-full max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl pb-[196px] md:pb-gutter-xl flex flex-col gap-gutter-xl">
-        {feedback && (
-          <div
-            role="status"
-            className="rounded-lg bg-[#0D2E1A] text-[var(--color-green-bright)] p-gutter-lg border border-[var(--color-green)]/40 flex items-center justify-between gap-gutter-md"
-          >
-            <div className="flex items-center gap-gutter-md">
-              <Icon name="check_circle" filled className="text-[22px] shrink-0" />
-              <p className="font-body text-body-md">{feedback}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="font-label text-label-md underline shrink-0"
-            >
-              Fechar
-            </button>
-          </div>
-        )}
 
         {!canEdit && (
           <div className="rounded-lg bg-[#0D1E2D] border border-[#1D3549] px-4 py-3 flex items-center gap-2.5 text-slate-300">
@@ -1219,7 +1202,7 @@ export const EditOsView: React.FC<EditOsViewProps> = ({
           if (calc.valorDesconto > 0) details.push(`Desc.: -${formatBRL(calc.valorDesconto)}`);
           if (calc.valorTaxa > 0) details.push(`Taxa: -${formatBRL(calc.valorTaxa)}`);
           const suffix = details.length > 0 ? ` (${details.join(' · ')})` : '';
-          setFeedback(
+          toast.success(
             action === 'updated'
               ? `Lançamento da OS #${draft.number} atualizado no Financeiro: líquido ${formatBRL(calc.valorLiquido)} · ${formaPagamento}${suffix}.`
               : `OS #${draft.number} lançada no Caixa: líquido ${formatBRL(calc.valorLiquido)} · ${formaPagamento}${suffix}.`

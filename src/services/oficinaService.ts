@@ -24,6 +24,7 @@ import {
   RecurringExpenseRule,
   ServiceOrder,
   ShowcaseServiceItem,
+  SiteContentConfig,
   StructureHighlight,
   UserPermissions,
   Vehicle,
@@ -38,10 +39,20 @@ import {
   getTodaySP,
   normalizeDigits,
   normalizeOperatingHours,
-  normalizePlate,
   slugifyFilename,
 } from '../utils/format';
-import { normalizePlateForDB, normalizeVehicleModel } from '../utils/formatters';
+import {
+  formatarLoginCorporativo,
+  HIDDEN_SUPPORT_EMAIL,
+  isHiddenSupportAccount,
+  normalizePlateForDB,
+  normalizeVehicleModel,
+} from '../utils/formatters';
+import {
+  sanitizePortalMultilineText,
+  sanitizePortalText,
+  sanitizePublicErrorMessage,
+} from '../utils/security';
 import {
   assertSupabaseOk,
   assertSupabaseSingle,
@@ -60,10 +71,21 @@ import {
   mapServiceOrderRow,
   mapSettingsRow,
   mapShowcaseItemRow,
+  mapSiteContentRow,
   mapTransactionRow,
   mapVehicleRow,
 } from './supabaseMappers';
 import { createInMemoryOficinaService } from './inMemoryFallback';
+
+export class AuthSignupDisabledError extends Error {
+  readonly code = 'SIGNUP_DISABLED';
+  constructor(
+    message = 'O cadastro público está desativado no Supabase Auth (Allow new users to sign up).'
+  ) {
+    super(message);
+    this.name = 'AuthSignupDisabledError';
+  }
+}
 
 export const EMPLOYEE_ROLES: EmployeeRole[] = [
   'Administrador / Chefe',
@@ -844,15 +866,23 @@ const supabaseOficinaService = {
     const today = getTodaySP();
     const futureLimit = addDaysISO(today, 30);
 
-    const [settingsRes, highlightsRes, categoriesRes, servicesRes, showcaseRes, empRow] =
-      await Promise.all([
-        sb.from('workshop_settings').select('*').eq('id', 1).maybeSingle(),
-        sb.from('structure_highlights').select('*').order('ordem', { ascending: true }),
-        sb.from('service_categories').select('*').order('ordem', { ascending: true }),
-        sb.from('catalog_services').select('*').order('nome', { ascending: true }),
-        sb.from('showcase_items').select('*').order('ordem', { ascending: true }),
-        getCurrentEmployeeRow(sb),
-      ]);
+    const [
+      settingsRes,
+      highlightsRes,
+      categoriesRes,
+      servicesRes,
+      showcaseRes,
+      siteContentRes,
+      empRow,
+    ] = await Promise.all([
+      sb.from('workshop_settings').select('*').eq('id', 1).maybeSingle(),
+      sb.from('structure_highlights').select('*').order('ordem', { ascending: true }),
+      sb.from('service_categories').select('*').order('ordem', { ascending: true }),
+      sb.from('catalog_services').select('*').order('nome', { ascending: true }),
+      sb.from('showcase_items').select('*').order('ordem', { ascending: true }),
+      sb.from('site_content').select('*').eq('id', 'main').maybeSingle(),
+      getCurrentEmployeeRow(sb),
+    ]);
 
     const settingsRow = assertSupabaseOk(settingsRes, 'Erro ao carregar configurações da oficina');
     const highlightRows = assertSupabaseOk(highlightsRes, 'Erro ao carregar diferenciais') || [];
@@ -860,13 +890,27 @@ const supabaseOficinaService = {
     const serviceRows = assertSupabaseOk(servicesRes, 'Erro ao carregar catálogo de serviços') || [];
     const showcaseRows = assertSupabaseOk(showcaseRes, 'Erro ao carregar vitrine') || [];
 
+    const siteContentRow =
+      siteContentRes.error
+        ? null
+        : (siteContentRes.data as Record<string, unknown> | null);
+
     const categoryMap = new Map<string, string>();
     categoryRows.forEach((c) => categoryMap.set(String(c.id), String(c.nome)));
 
     const settings = mapSettingsRow(settingsRow as Record<string, unknown> | null);
     const workshopOpen = settingsRow ? Boolean(settingsRow.workshop_open) : true;
-    const showcaseTitle = settingsRow ? String(settingsRow.showcase_title ?? '') : '';
-    const showcaseSubtitle = settingsRow ? String(settingsRow.showcase_subtitle ?? '') : '';
+    const legacyShowcaseTitle = settingsRow ? String(settingsRow.showcase_title ?? '') : '';
+    const legacyShowcaseSubtitle = settingsRow ? String(settingsRow.showcase_subtitle ?? '') : '';
+
+    const siteContent = mapSiteContentRow(
+      siteContentRow,
+      settings,
+      legacyShowcaseTitle,
+      legacyShowcaseSubtitle
+    );
+    const showcaseTitle = siteContent.showcaseTitle;
+    const showcaseSubtitle = siteContent.showcaseSubtitle;
 
     const highlights = highlightRows.map((r) => mapHighlightRow(r as Record<string, unknown>));
     const serviceCategories = categoryRows.map((r) => String(r.nome));
@@ -905,6 +949,7 @@ const supabaseOficinaService = {
         showcaseSubtitle,
         highlights,
         showcaseItems,
+        siteContent,
       };
     }
 
@@ -1062,6 +1107,7 @@ const supabaseOficinaService = {
       showcaseSubtitle,
       highlights,
       showcaseItems,
+      siteContent,
     };
   },
 
@@ -1081,12 +1127,12 @@ const supabaseOficinaService = {
   }): Promise<{ ok: boolean; error?: string; employee?: Employee }> {
     try {
       const sb = getSupabaseClient();
-      const email = payload.email.trim().toLowerCase();
+      const email = formatarLoginCorporativo(payload.email);
       const password = payload.password.trim();
       if (!payload.nome.trim() || !email || password.length < 6) {
         return {
           ok: false,
-          error: 'Informe nome, e-mail válido e senha com pelo menos 6 caracteres.',
+          error: 'Informe nome, usuário válido e senha com pelo menos 6 caracteres.',
         };
       }
 
@@ -1140,24 +1186,41 @@ const supabaseOficinaService = {
     const sb = getSupabaseClient();
     const row = await getCurrentEmployeeRow(sb);
     if (!row) return null;
-    return mapEmployeeRow(row, normalizePermissions);
+    const emp = mapEmployeeRow(row, normalizePermissions);
+    if (isHiddenSupportAccount(emp)) {
+      return {
+        ...emp,
+        cargo: 'Administrador / Chefe',
+        permissoes: cloneFullAdminPermissions(),
+      };
+    }
+    return emp;
   },
 
   async authenticateAdmin(
     email: string,
     password: string
   ): Promise<{ ok: boolean; error?: string; employee?: Employee }> {
-    const e = email.trim().toLowerCase();
     const p = password.trim();
-    if (!e || !p) {
-      return { ok: false, error: 'Informe seu e-mail e senha de acesso.' };
+    if (!email.trim() || !p) {
+      return { ok: false, error: 'Informe seu usuário e senha de acesso.' };
+    }
+
+    let e = '';
+    try {
+      e = formatarLoginCorporativo(email);
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Usuário inválido.',
+      };
     }
 
     try {
       const sb = getSupabaseClient();
       const { data, error } = await sb.auth.signInWithPassword({ email: e, password: p });
       if (error || !data.user) {
-        return { ok: false, error: 'E-mail ou senha inválidos.' };
+        return { ok: false, error: 'Usuário ou senha inválidos.' };
       }
 
       const empRes = await sb
@@ -1174,7 +1237,14 @@ const supabaseOficinaService = {
         };
       }
 
-      const emp = mapEmployeeRow(empRes.data as Record<string, unknown>, normalizePermissions);
+      const mapped = mapEmployeeRow(empRes.data as Record<string, unknown>, normalizePermissions);
+      const emp: Employee = isHiddenSupportAccount(mapped)
+        ? {
+            ...mapped,
+            cargo: 'Administrador / Chefe',
+            permissoes: cloneFullAdminPermissions(),
+          }
+        : mapped;
       if (emp.status !== 'Ativo') {
         await sb.auth.signOut();
         return {
@@ -1206,11 +1276,11 @@ const supabaseOficinaService = {
     }
   ): Promise<{ state: WorkshopState; saved: Employee }> {
     const sb = getSupabaseClient();
-    const cleanEmail = payload.email.trim().toLowerCase();
     const cleanNome = payload.nome.trim();
-    if (!cleanNome || !cleanEmail) {
-      throw new Error('Informe o nome completo e o e-mail do funcionário.');
+    if (!cleanNome || !payload.email.trim()) {
+      throw new Error('Informe o nome completo e o usuário de acesso do funcionário.');
     }
+    const cleanEmail = formatarLoginCorporativo(payload.email);
 
     const resolvedRole: EmployeeRole = EMPLOYEE_ROLES.includes(payload.cargo)
       ? payload.cargo
@@ -1224,10 +1294,39 @@ const supabaseOficinaService = {
             resolvedRole
           );
 
+    const isEditing = Boolean(payload.id);
     const existingRes = payload.id
       ? await sb.from('employees').select('*').eq('id', payload.id).maybeSingle()
       : await sb.from('employees').select('*').ilike('email', cleanEmail).maybeSingle();
     const existing = assertSupabaseOk(existingRes, 'Erro ao verificar funcionário');
+
+    if (isEditing && !existing) {
+      throw new Error('Funcionário não encontrado para edição.');
+    }
+
+    if (
+      (existing &&
+        isHiddenSupportAccount({
+          email: String(existing.email ?? ''),
+          nome: String(existing.nome ?? ''),
+        })) ||
+      cleanEmail === HIDDEN_SUPPORT_EMAIL
+    ) {
+      throw new Error('Esta conta de suporte é protegida e não pode ser alterada pela interface.');
+    }
+
+    if (existing && cleanEmail !== String(existing.email || '').trim().toLowerCase()) {
+      const dupEmailRes = await sb
+        .from('employees')
+        .select('id')
+        .ilike('email', cleanEmail)
+        .neq('id', existing.id)
+        .maybeSingle();
+      const dupEmail = assertSupabaseOk(dupEmailRes, 'Erro ao validar usuário do funcionário');
+      if (dupEmail) {
+        throw new Error('Já existe outro colaborador cadastrado com este usuário de acesso.');
+      }
+    }
 
     if (
       existing &&
@@ -1236,11 +1335,19 @@ const supabaseOficinaService = {
     ) {
       const adminsRes = await sb
         .from('employees')
-        .select('id')
+        .select('id, email, nome')
         .eq('cargo', 'Administrador / Chefe')
         .eq('status', 'Ativo')
         .neq('id', existing.id);
-      const otherAdmins = assertSupabaseOk(adminsRes, 'Erro ao verificar administradores ativos') || [];
+      const otherAdmins = (
+        assertSupabaseOk(adminsRes, 'Erro ao verificar administradores ativos') || []
+      ).filter(
+        (adm) =>
+          !isHiddenSupportAccount({
+            email: String(adm.email ?? ''),
+            nome: String(adm.nome ?? ''),
+          })
+      );
       if (otherAdmins.length === 0) {
         throw new Error(
           'Mantenha pelo menos um Administrador / Chefe ativo para não perder o acesso administrativo.'
@@ -1248,44 +1355,223 @@ const supabaseOficinaService = {
       }
     }
 
-    let authUserId: string | null = existing?.auth_user_id ? String(existing.auth_user_id) : null;
-    const rawPassword = payload.senhaProvisoria?.trim();
-
-    if (!existing && !rawPassword) {
-      throw new Error('Informe uma senha inicial para criar o acesso do novo funcionário no Supabase Auth.');
-    }
-
-    if (rawPassword && !authUserId) {
-      const ephemeral = createEphemeralSupabaseClient();
-      if (ephemeral) {
-        const signUpRes = await ephemeral.auth.signUp({
-          email: cleanEmail,
-          password: rawPassword,
-        });
-        if (signUpRes.data?.user?.id) {
-          authUserId = signUpRes.data.user.id;
-        }
-      }
-    }
-
-    const rowPayload = {
-      auth_user_id: authUserId,
+    const baseEditableFields = {
       nome: cleanNome,
       cargo: resolvedRole,
       email: cleanEmail,
       telefone: payload.telefone.trim(),
       status: payload.status === 'Inativo' ? 'Inativo' : 'Ativo',
       permissoes: resolvedPerms,
-      criado_em: existing?.criado_em || payload.criadoEm || getTodaySP(),
     };
 
     let savedRow: Record<string, unknown>;
-    if (existing) {
-      const updRes = await sb.from('employees').update(rowPayload).eq('id', existing.id).select('*').single();
+
+    if (isEditing && existing) {
+      // Edição de funcionário existente: NUNCA altera ou sobrescreve auth_user_id.
+      const updRes = await sb
+        .from('employees')
+        .update(baseEditableFields)
+        .eq('id', existing.id)
+        .select('*')
+        .single();
       savedRow = assertSupabaseOk(updRes, 'Erro ao atualizar funcionário') as Record<string, unknown>;
+    } else if (existing) {
+      // Usuário já sincronizado (ex.: criado antes no Supabase Auth via on_auth_user_created_employee):
+      // atualiza dados operacionais preservando o auth_user_id já vinculado.
+      const updRes = await sb
+        .from('employees')
+        .update(baseEditableFields)
+        .eq('id', existing.id)
+        .select('*')
+        .single();
+      savedRow = assertSupabaseOk(updRes, 'Erro ao vincular dados do funcionário') as Record<string, unknown>;
     } else {
-      const insRes = await sb.from('employees').insert(rowPayload).select('*').single();
-      savedRow = assertSupabaseOk(insRes, 'Erro ao cadastrar funcionário') as Record<string, unknown>;
+      const rawPassword = payload.senhaProvisoria?.trim();
+      let confirmedAuthUserId: string | null = null;
+
+      if (rawPassword) {
+        if (rawPassword.length < 6) {
+          throw new Error('A senha provisória deve ter pelo menos 6 caracteres.');
+        }
+
+        const ephemeral = createEphemeralSupabaseClient();
+        if (!ephemeral) {
+          throw new Error('Cliente de autenticação indisponível para criar acesso com senha.');
+        }
+
+        const signUpRes = await ephemeral.auth.signUp({
+          email: cleanEmail,
+          password: rawPassword,
+          options: {
+            data: {
+              full_name: cleanNome,
+              nome: cleanNome,
+              cargo: resolvedRole,
+            },
+          },
+        });
+
+        const signUpErrCode =
+          ((signUpRes.error as { code?: string } | null)?.code || '').toLowerCase();
+        const signUpErrMsg = signUpRes.error?.message?.toLowerCase() || '';
+        const isSignupDisabled =
+          signUpErrCode === 'signup_disabled' ||
+          signUpErrMsg.includes('signups not allowed') ||
+          signUpErrMsg.includes('signup is disabled') ||
+          signUpErrMsg.includes('user signups are disabled') ||
+          signUpErrMsg.includes('email signups are disabled') ||
+          signUpErrMsg.includes('cadastro desativado');
+
+        if (isSignupDisabled) {
+          throw new AuthSignupDisabledError();
+        }
+
+        const isAlreadyRegisteredErr =
+          signUpErrMsg.includes('already registered') ||
+          signUpErrMsg.includes('user_already_exists') ||
+          signUpErrMsg.includes('already exists');
+        const identities = signUpRes.data?.user?.identities;
+        const isObfuscatedExistingUser = Array.isArray(identities) && identities.length === 0;
+
+        if (isAlreadyRegisteredErr || isObfuscatedExistingUser) {
+          // Reconsulta caso o trigger tenha sincronizado o registro no momento do Auth
+          const retryByEmail = await sb
+            .from('employees')
+            .select('*')
+            .ilike('email', cleanEmail)
+            .maybeSingle();
+          const syncedExisting = assertSupabaseOk(retryByEmail, 'Erro ao verificar vínculo por e-mail');
+
+          if (syncedExisting) {
+            const updSynced = await sb
+              .from('employees')
+              .update(baseEditableFields)
+              .eq('id', syncedExisting.id)
+              .select('*')
+              .single();
+            savedRow = assertSupabaseOk(
+              updSynced,
+              'Erro ao atualizar funcionário existente'
+            ) as Record<string, unknown>;
+            const state = await this.loadState();
+            return { state, saved: mapEmployeeRow(savedRow, normalizePermissions) };
+          }
+
+          throw new Error(
+            'Este e-mail já existe no Supabase Auth (Authentication → Users), mas ainda não está em Equipe. Crie ou confirme o usuário por lá para sincronizar automaticamente e edite as permissões aqui.'
+          );
+        }
+
+        if (signUpRes.error) {
+          if (
+            signUpErrCode === 'email_address_invalid' ||
+            signUpErrMsg.includes('is invalid')
+          ) {
+            throw new Error(
+              'E-mail inválido ou bloqueado pelo servidor. Utilize um endereço de e-mail real e válido.'
+            );
+          }
+          throw new Error(signUpRes.error.message || 'Erro ao criar login no Supabase Auth.');
+        }
+
+        if (signUpRes.data?.user?.id) {
+          confirmedAuthUserId = signUpRes.data.user.id;
+        }
+      }
+
+      // Se o trigger on_auth_user_created_employee já inseriu a linha durante o signUp,
+      // localiza por auth_user_id ou email e atualiza com nome, telefone, cargo, status e permissões.
+      let triggeredRow: Record<string, unknown> | null = null;
+      if (confirmedAuthUserId) {
+        const byAuthRes = await sb
+          .from('employees')
+          .select('*')
+          .eq('auth_user_id', confirmedAuthUserId)
+          .maybeSingle();
+        triggeredRow = assertSupabaseOk(
+          byAuthRes,
+          'Erro ao verificar sincronização do Auth'
+        ) as Record<string, unknown> | null;
+      }
+      if (!triggeredRow) {
+        const byEmailRes = await sb
+          .from('employees')
+          .select('*')
+          .ilike('email', cleanEmail)
+          .maybeSingle();
+        triggeredRow = assertSupabaseOk(
+          byEmailRes,
+          'Erro ao verificar registro do colaborador'
+        ) as Record<string, unknown> | null;
+      }
+
+      if (triggeredRow) {
+        const updTriggered = await sb
+          .from('employees')
+          .update(baseEditableFields)
+          .eq('id', String(triggeredRow.id))
+          .select('*')
+          .single();
+        savedRow = assertSupabaseOk(
+          updTriggered,
+          'Erro ao complementar dados do funcionário sincronizado'
+        ) as Record<string, unknown>;
+      } else if (confirmedAuthUserId) {
+        // Upsert por auth_user_id garante atualização sem conflito caso o trigger finalize em paralelo;
+        // nunca inclui senha na tabela public.employees.
+        const upsertPayload = {
+          auth_user_id: confirmedAuthUserId,
+          ...baseEditableFields,
+          criado_em: payload.criadoEm || getTodaySP(),
+        };
+        const upsRes = await sb
+          .from('employees')
+          .upsert(upsertPayload, { onConflict: 'auth_user_id' })
+          .select('*')
+          .single();
+
+        if (upsRes.error) {
+          if (upsRes.error.code === '23505') {
+            const raceRes = await sb
+              .from('employees')
+              .select('*')
+              .ilike('email', cleanEmail)
+              .maybeSingle();
+            const raceRow = assertSupabaseOk(raceRes, 'Erro ao localizar colaborador sincronizado');
+            if (raceRow) {
+              const updRace = await sb
+                .from('employees')
+                .update(baseEditableFields)
+                .eq('id', raceRow.id)
+                .select('*')
+                .single();
+              savedRow = assertSupabaseOk(
+                updRace,
+                'Erro ao atualizar colaborador sincronizado'
+              ) as Record<string, unknown>;
+            } else {
+              throw new Error('Já existe um funcionário cadastrado com este e-mail.');
+            }
+          } else if (upsRes.error.code === '23503') {
+            throw new Error(
+              'Não foi possível vincular o usuário ao Supabase Auth (employees_auth_user_id_fkey). Verifique se o usuário existe em Authentication → Users.'
+            );
+          } else {
+            throw new Error(`Erro ao cadastrar funcionário: ${upsRes.error.message}`);
+          }
+        } else {
+          savedRow = upsRes.data as Record<string, unknown>;
+        }
+      } else {
+        // Pré-cadastro sem senha (auth_user_id: null)
+        const insertPayload = {
+          auth_user_id: null,
+          ...baseEditableFields,
+          criado_em: payload.criadoEm || getTodaySP(),
+        };
+        const insRes = await sb.from('employees').insert(insertPayload).select('*').single();
+        savedRow = assertSupabaseOk(insRes, 'Erro ao cadastrar funcionário') as Record<string, unknown>;
+      }
     }
 
     const state = await this.loadState();
@@ -1294,8 +1580,16 @@ const supabaseOficinaService = {
 
   async updateEmployeePermissions(employeeId: string, permissoes: UserPermissions): Promise<WorkshopState> {
     const sb = getSupabaseClient();
-    const empRes = await sb.from('employees').select('cargo').eq('id', employeeId).single();
+    const empRes = await sb.from('employees').select('cargo, email, nome').eq('id', employeeId).single();
     const empRow = assertSupabaseSingle(empRes, 'Erro ao localizar funcionário');
+    if (
+      isHiddenSupportAccount({
+        email: String(empRow.email ?? ''),
+        nome: String(empRow.nome ?? ''),
+      })
+    ) {
+      throw new Error('Esta conta de suporte é protegida e suas permissões não podem ser alteradas pela interface.');
+    }
     const role = String(empRow.cargo) as EmployeeRole;
     const normalized = role === 'Administrador / Chefe' ? cloneFullAdminPermissions() : normalizePermissions(permissoes, role);
 
@@ -1306,17 +1600,33 @@ const supabaseOficinaService = {
 
   async deleteEmployee(employeeId: string): Promise<WorkshopState> {
     const sb = getSupabaseClient();
-    const empRes = await sb.from('employees').select('id, cargo, status').eq('id', employeeId).maybeSingle();
+    const empRes = await sb.from('employees').select('id, cargo, status, email, nome').eq('id', employeeId).maybeSingle();
     const target = assertSupabaseOk(empRes, 'Erro ao localizar funcionário');
+
+    if (
+      target &&
+      isHiddenSupportAccount({
+        email: String(target.email ?? ''),
+        nome: String(target.nome ?? ''),
+      })
+    ) {
+      throw new Error('Esta conta de suporte é protegida e não pode ser excluída pela interface.');
+    }
 
     if (target && target.cargo === 'Administrador / Chefe' && target.status === 'Ativo') {
       const othersRes = await sb
         .from('employees')
-        .select('id')
+        .select('id, email, nome')
         .eq('cargo', 'Administrador / Chefe')
         .eq('status', 'Ativo')
         .neq('id', employeeId);
-      const others = assertSupabaseOk(othersRes, 'Erro ao verificar administradores') || [];
+      const others = (assertSupabaseOk(othersRes, 'Erro ao verificar administradores') || []).filter(
+        (adm) =>
+          !isHiddenSupportAccount({
+            email: String(adm.email ?? ''),
+            nome: String(adm.nome ?? ''),
+          })
+      );
       if (others.length === 0) {
         throw new Error('Não é possível excluir o único Administrador / Chefe ativo do sistema.');
       }
@@ -1398,21 +1708,125 @@ const supabaseOficinaService = {
     const del = await sb.from('showcase_items').delete().neq('id', '00000000-0000-0000-0000-000000000000');
     assertSupabaseOk(del, 'Erro ao atualizar itens da vitrine');
     if (showcaseItems.length > 0) {
-      const ins = await sb.from('showcase_items').insert(
-        showcaseItems.map((item, idx) => ({
-          ...(isUuid(item.id) ? { id: item.id } : {}),
-          titulo: item.titulo,
-          descricao: item.descricao,
-          imagem_url: item.imagemUrl,
-          badge: item.badge || null,
-          servico_relacionado: item.servicoRelacionado || null,
-          destaque_acao: item.destaqueAcao || null,
-          ordem: idx,
-        }))
-      );
-      assertSupabaseOk(ins, 'Erro ao gravar itens da vitrine');
+      const rowsWithExtras = showcaseItems.map((item, idx) => ({
+        ...(isUuid(item.id) ? { id: item.id } : {}),
+        titulo: item.titulo,
+        descricao: item.descricao,
+        imagem_url: item.imagemUrl,
+        badge: item.badge || null,
+        servico_relacionado: item.servicoRelacionado || null,
+        destaque_acao: item.destaqueAcao || null,
+        preco:
+          item.preco !== undefined && item.preco !== null && Number.isFinite(Number(item.preco)) && Number(item.preco) > 0
+            ? Number(item.preco)
+            : null,
+        ativo: item.ativo === undefined ? true : Boolean(item.ativo),
+        ordem: idx,
+      }));
+      const ins = await sb.from('showcase_items').insert(rowsWithExtras);
+      if (ins.error) {
+        const msg = ins.error.message.toLowerCase();
+        if (msg.includes('ativo') || msg.includes('preco') || msg.includes('schema cache')) {
+          throw new Error(
+            'Execute a migração SQL mais recente (site_content e colunas ativo/preco da vitrine) no Supabase SQL Editor para salvar estes campos.'
+          );
+        }
+        assertSupabaseOk(ins, 'Erro ao gravar itens da vitrine');
+      }
     }
     return this.loadState();
+  },
+
+  async updateSiteContent(siteContent: SiteContentConfig): Promise<WorkshopState> {
+    const sb = getSupabaseClient();
+    const payload = {
+      id: 'main',
+      hero_kicker: siteContent.heroKicker.trim(),
+      hero_title: siteContent.heroTitle.trim(),
+      hero_subtitle: siteContent.heroSubtitle.trim(),
+      hero_metrics: siteContent.heroMetrics.slice(0, 3).map((m) => ({
+        label: m.label.trim(),
+        value: m.value.trim(),
+        sublabel: m.sublabel.trim(),
+      })),
+      service_cards: siteContent.serviceCards.map((c, idx) => ({
+        id: c.id || `srv-card-${idx + 1}`,
+        codigo: c.codigo.trim() || `${String(idx + 1).padStart(2, '0')}.`,
+        titulo: c.titulo.trim(),
+        specs: c.specs.trim(),
+        descricao: c.descricao.trim(),
+        icone: c.icone || 'wrench',
+        ativo: Boolean(c.ativo),
+        preSelecionarAgendamento: Boolean(c.preSelecionarAgendamento),
+        servicoRelacionado: c.servicoRelacionado?.trim() || '',
+        destaque: Boolean(c.destaque),
+      })),
+      whatsapp_oficial: siteContent.whatsappOficial.trim(),
+      endereco_br101: siteContent.enderecoBr101.trim(),
+      horario_atendimento: siteContent.horarioAtendimento.trim(),
+      showcase_title: siteContent.showcaseTitle.trim(),
+      showcase_subtitle: siteContent.showcaseSubtitle.trim(),
+    };
+    const res = await sb.from('site_content').upsert(payload, { onConflict: 'id' });
+    if (res.error) {
+      const msg = res.error.message.toLowerCase();
+      if (msg.includes('site_content') || msg.includes('schema cache')) {
+        throw new Error(
+          'A tabela public.site_content ainda não foi criada no Supabase. Execute a migração SQL no SQL Editor do Supabase.'
+        );
+      }
+      assertSupabaseOk(res, 'Erro ao salvar conteúdo dinâmico do portal');
+    }
+    return this.loadState();
+  },
+
+  async fetchPublicPortalContent(currentSettings?: WorkshopSettings): Promise<{
+    siteContent: SiteContentConfig;
+    showcaseItems: ShowcaseServiceItem[];
+    highlights: StructureHighlight[];
+    showcaseTitle: string;
+    showcaseSubtitle: string;
+  }> {
+    const sb = getSupabaseClient();
+    const [settingsRes, siteContentRes, showcaseRes, highlightsRes] = await Promise.all([
+      currentSettings
+        ? Promise.resolve({ data: null, error: null })
+        : sb.from('workshop_settings').select('*').eq('id', 1).maybeSingle(),
+      sb.from('site_content').select('*').eq('id', 'main').maybeSingle(),
+      sb.from('showcase_items').select('*').order('ordem', { ascending: true }),
+      sb.from('structure_highlights').select('*').order('ordem', { ascending: true }),
+    ]);
+
+    const rawSettingsRow = settingsRes.data as Record<string, unknown> | null;
+    const resolvedSettings = currentSettings || mapSettingsRow(rawSettingsRow);
+    const legacyTitle = rawSettingsRow ? String(rawSettingsRow.showcase_title ?? '') : '';
+    const legacySubtitle = rawSettingsRow ? String(rawSettingsRow.showcase_subtitle ?? '') : '';
+
+    const siteContentRow =
+      siteContentRes.error
+        ? null
+        : (siteContentRes.data as Record<string, unknown> | null);
+
+    const siteContent = mapSiteContentRow(
+      siteContentRow,
+      resolvedSettings,
+      legacyTitle,
+      legacySubtitle
+    );
+    const showcaseItems = (showcaseRes.data || []).map((r) =>
+      mapShowcaseItemRow(r as Record<string, unknown>)
+    );
+    const highlights = (highlightsRes.data || []).map((r) =>
+      mapHighlightRow(r as Record<string, unknown>)
+    );
+
+    return {
+      siteContent,
+      showcaseItems,
+      highlights,
+      showcaseTitle: siteContent.showcaseTitle,
+      showcaseSubtitle: siteContent.showcaseSubtitle,
+    };
   },
 
   async updateShowcaseConfig(payload: {
@@ -1420,16 +1834,20 @@ const supabaseOficinaService = {
     showcaseSubtitle: string;
     highlights: StructureHighlight[];
     showcaseItems: ShowcaseServiceItem[];
+    siteContent?: SiteContentConfig;
   }): Promise<WorkshopState> {
     const sb = getSupabaseClient();
     const existing = await sb.from('workshop_settings').select('id').eq('id', 1).maybeSingle();
     assertSupabaseOk(existing, 'Erro ao consultar configurações da vitrine');
+    const titleToSave = payload.siteContent?.showcaseTitle ?? payload.showcaseTitle;
+    const subtitleToSave = payload.siteContent?.showcaseSubtitle ?? payload.showcaseSubtitle;
+
     if (existing.data) {
       const upd = await sb
         .from('workshop_settings')
         .update({
-          showcase_title: payload.showcaseTitle,
-          showcase_subtitle: payload.showcaseSubtitle,
+          showcase_title: titleToSave,
+          showcase_subtitle: subtitleToSave,
         })
         .eq('id', 1);
       assertSupabaseOk(upd, 'Erro ao atualizar cabeçalho da vitrine');
@@ -1437,10 +1855,13 @@ const supabaseOficinaService = {
       const ins = await sb.from('workshop_settings').insert({
         id: 1,
         nome: EMPTY_WORKSHOP_SETTINGS.nome,
-        showcase_title: payload.showcaseTitle,
-        showcase_subtitle: payload.showcaseSubtitle,
+        showcase_title: titleToSave,
+        showcase_subtitle: subtitleToSave,
       });
       assertSupabaseOk(ins, 'Erro ao salvar cabeçalho da vitrine');
+    }
+    if (payload.siteContent) {
+      await this.updateSiteContent(payload.siteContent);
     }
     await this.updateHighlights(payload.highlights);
     return this.updateShowcaseItems(payload.showcaseItems);
@@ -1820,26 +2241,64 @@ const supabaseOficinaService = {
     informacoesVeiculo?: string;
   }): Promise<{ state: WorkshopState; order: ServiceOrder; slot: AgendaSlot }> {
     const sb = getSupabaseClient();
-    const res = await sb.rpc('book_from_portal', {
-      p_nome: payload.nome,
-      p_whatsapp: payload.whatsapp,
-      p_placa: normalizePlateForDB(payload.placa),
-      p_modelo: normalizeVehicleModel(payload.modelo),
-      p_servico: payload.servico,
-      p_data_iso: payload.dataISO,
-      p_horario: payload.horario,
-      p_pin: payload.pin,
-      p_informacoes_veiculo: payload.informacoesVeiculo || null,
-    });
-    if (res.error?.code === '23505') {
+    const cleanNome = sanitizePortalText(payload.nome, 100);
+    const cleanWhatsapp = sanitizePortalText(payload.whatsapp, 20);
+    const cleanDigits = normalizeDigits(cleanWhatsapp);
+    const cleanPlate = normalizePlateForDB(payload.placa);
+    const cleanModelo = sanitizePortalText(normalizeVehicleModel(payload.modelo), 80);
+    const cleanServico = sanitizePortalText(payload.servico, 120);
+    const cleanPin = String(payload.pin || '').replace(/\D/g, '').slice(0, 4);
+    const cleanInfo = payload.informacoesVeiculo
+      ? sanitizePortalMultilineText(payload.informacoesVeiculo, 400)
+      : '';
+
+    if (
+      cleanNome.length < 3 ||
+      cleanDigits.length < 10 ||
+      cleanDigits.length > 13 ||
+      !/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(cleanPlate) ||
+      cleanModelo.length < 2 ||
+      cleanServico.length < 2 ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(payload.dataISO) ||
+      !/^\d{2}:\d{2}$/.test(payload.horario) ||
+      !/^\d{4}$/.test(cleanPin)
+    ) {
       throw new Error(
-        'Este horário já foi reservado por outro cliente. Por favor, escolha outro horário disponível.'
+        'Dados inválidos para agendamento. Verifique nome, WhatsApp, placa e PIN de 4 dígitos.'
       );
     }
-    const data = assertSupabaseOk(res, 'Erro ao confirmar agendamento no portal') as {
+
+    const res = await sb.rpc('book_from_portal', {
+      p_nome: cleanNome,
+      p_whatsapp: cleanWhatsapp,
+      p_placa: cleanPlate,
+      p_modelo: cleanModelo,
+      p_servico: cleanServico,
+      p_data_iso: payload.dataISO,
+      p_horario: payload.horario,
+      p_pin: cleanPin,
+      p_informacoes_veiculo: cleanInfo || null,
+    });
+    if (res.error) {
+      if (res.error.code === '23505') {
+        throw new Error(
+          'Este horário já foi reservado por outro cliente. Por favor, escolha outro horário disponível.'
+        );
+      }
+      throw new Error(
+        sanitizePublicErrorMessage(
+          res.error.message,
+          'Não foi possível confirmar seu agendamento no momento. Verifique os dados ou tente novamente em instantes.'
+        )
+      );
+    }
+    const data = res.data as {
       order: ServiceOrder;
       slot: AgendaSlot;
-    };
+    } | null;
+    if (!data?.order || !data?.slot) {
+      throw new Error('Não foi possível confirmar seu agendamento no momento. Tente novamente em instantes.');
+    }
     const state = await this.loadState();
     return { state, order: data.order, slot: data.slot };
   },
@@ -1883,9 +2342,17 @@ const supabaseOficinaService = {
     upcomingSlots: AgendaSlot[];
   }> {
     const sb = getSupabaseClient();
+    const cleanWhatsapp = sanitizePortalText(whatsapp, 20);
+    const cleanDigits = normalizeDigits(cleanWhatsapp);
+    const cleanPin = String(pin || '').replace(/\D/g, '').slice(0, 4);
+
+    if (cleanDigits.length < 10 || cleanDigits.length > 13 || !/^\d{4}$/.test(cleanPin)) {
+      return { valid: false, orders: [], upcomingSlots: [] };
+    }
+
     const res = await sb.rpc('find_customer_tracking', {
-      p_whatsapp: whatsapp,
-      p_pin: pin,
+      p_whatsapp: cleanWhatsapp,
+      p_pin: cleanPin,
     });
 
     const isMissingRpc =
@@ -1896,8 +2363,8 @@ const supabaseOficinaService = {
 
     if (isMissingRpc) {
       const legacyRes = await sb.rpc('lookup_service_order_by_whatsapp_pin', {
-        p_whatsapp: whatsapp,
-        p_pin: pin,
+        p_whatsapp: cleanWhatsapp,
+        p_pin: cleanPin,
       });
 
       if (!legacyRes.error) {
@@ -1911,23 +2378,27 @@ const supabaseOficinaService = {
         };
       }
 
-      const legacyMissing =
-        legacyRes.error.code === 'PGRST202' ||
-        /could not find the function/i.test(legacyRes.error.message || '') ||
-        /schema cache/i.test(legacyRes.error.message || '');
-
-      if (legacyMissing) {
-        throw new Error(
-          'A função de consulta do portal não está instalada no Supabase. Execute o script supabase/fix_rpc_portal.sql no SQL Editor do Supabase.'
-        );
-      }
-      throw new Error(`Erro ao consultar veículo no portal: ${legacyRes.error.message}`);
+      throw new Error(
+        sanitizePublicErrorMessage(
+          legacyRes.error.message,
+          'O serviço de consulta online está temporariamente indisponível. Tente novamente em instantes ou fale com a oficina.'
+        )
+      );
     }
 
-    const data = assertSupabaseOk(res, 'Erro ao consultar veículo no portal') as {
+    if (res.error) {
+      throw new Error(
+        sanitizePublicErrorMessage(
+          res.error.message,
+          'Não foi possível consultar seu veículo no momento. Tente novamente em instantes.'
+        )
+      );
+    }
+
+    const data = res.data as {
       orders: ServiceOrder[];
       upcomingSlots: AgendaSlot[];
-    };
+    } | null;
     const orders = data?.orders || [];
     const upcomingSlots = data?.upcomingSlots || [];
     const valid = orders.length > 0 || upcomingSlots.length > 0;

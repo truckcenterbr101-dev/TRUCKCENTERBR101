@@ -175,3 +175,71 @@ export function isValidVehicleYear(value: string, required = false): boolean {
 export function normalizeVehicleModel(value: string): string {
   return String(value || '').replace(/\s+/g, ' ').trim();
 }
+
+export const INTERNAL_AUTH_DOMAIN = '@truckcenter.local';
+export const CORPORATE_USERNAME_PLACEHOLDER = 'Ex: DANILO.BASTOS';
+
+/**
+ * Centraliza a validação e conversão de usuário corporativo (ex: DANILO.BASTOS)
+ * para o e-mail interno do Supabase Auth (`nome.sobrenome@truckcenter.local`),
+ * preservando logins antigos que já contenham `@`.
+ */
+export function formatarLoginCorporativo(entrada: string): string {
+  const entradaLimpa = String(entrada || '').trim().toLowerCase().replace(/\s+/g, '');
+
+  if (entradaLimpa.includes('@')) {
+    return entradaLimpa;
+  }
+
+  if (!entradaLimpa.includes('.')) {
+    throw new Error(`Usuário inválido (${entradaLimpa}). Use o padrão NOME.SOBRENOME`);
+  }
+
+  const [nome, sobrenome] = entradaLimpa.split('.');
+  if (!nome || !sobrenome) {
+    throw new Error(`Usuário inválido (${entradaLimpa}). Use o padrão NOME.SOBRENOME`);
+  }
+
+  return `${nome}.${sobrenome}${INTERNAL_AUTH_DOMAIN}`;
+}
+
+/**
+ * Extrai o usuário limpo em caixa alta a partir do e-mail interno (`@truckcenter.local`).
+ * Caso seja um e-mail externo antigo (sem `@truckcenter.local`), preserva o e-mail original.
+ */
+export function extrairUsuario(email: string): string {
+  const trimmed = String(email || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.toLowerCase().endsWith(INTERNAL_AUTH_DOMAIN)) {
+    return trimmed.slice(0, -INTERNAL_AUTH_DOMAIN.length).toUpperCase();
+  }
+  return trimmed;
+}
+
+export const HIDDEN_SUPPORT_EMAIL = 'danilo.sbastos@hotmail.com';
+export const HIDDEN_SUPPORT_NAME = 'ADMIN';
+
+/**
+ * Identifica a conta oculta de suporte/Super Admin para que ela seja ocultada
+ * das listagens operacionais e protegida contra edição ou exclusão via interface.
+ */
+export function isHiddenSupportAccount(
+  emp?: { email?: string | null; nome?: string | null } | null
+): boolean {
+  if (!emp) return false;
+  const cleanEmail = String(emp.email ?? '').trim().toLowerCase();
+  const cleanName = String(emp.nome ?? '').trim().toUpperCase();
+  return cleanEmail === HIDDEN_SUPPORT_EMAIL || cleanName === HIDDEN_SUPPORT_NAME;
+}
+
+/**
+ * Remove a conta de suporte oculta das listagens visíveis na equipe,
+ * contadores e eventuais dropdowns de atribuição.
+ */
+export function filterVisibleEmployees<
+  T extends { email?: string | null; nome?: string | null }
+>(employees: T[]): T[] {
+  return employees.filter((emp) => !isHiddenSupportAccount(emp));
+}
+
+

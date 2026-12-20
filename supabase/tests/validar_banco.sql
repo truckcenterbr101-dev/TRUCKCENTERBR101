@@ -8,10 +8,11 @@
 --   3. Veja a tabela de resultados (PASSOU / FALHOU).
 --
 -- GARANTIA NÃO-DESTRUTIVA:
---   Todas as inserções e simulações ocorrem dentro de uma subtransação protegida
---   que sofre ROLLBACK automático ao final (código interno P0099). Nenhum dado
---   fictício permanece nas tabelas do schema public após a execução.
+--   Toda a auditoria ocorre dentro de BEGIN; ... ROLLBACK; e também usa uma
+--   subtransação interna (código P0099). Nenhum dado de teste permanece no banco.
 -- =============================================================================
+
+BEGIN;
 
 CREATE TEMP TABLE IF NOT EXISTS _audit_results (
   ordem INTEGER GENERATED ALWAYS AS IDENTITY,
@@ -19,7 +20,7 @@ CREATE TEMP TABLE IF NOT EXISTS _audit_results (
   verificacao TEXT NOT NULL,
   status TEXT NOT NULL,
   detalhes TEXT NOT NULL
-);
+) ON COMMIT DROP;
 
 TRUNCATE TABLE _audit_results;
 
@@ -61,11 +62,15 @@ DECLARE
   v_tx_desp_id UUID;
 
   v_today_br DATE := (now() AT TIME ZONE 'America/Sao_Paulo')::DATE;
-  v_test_date DATE := (now() AT TIME ZONE 'America/Sao_Paulo')::DATE + 3650;
+  v_test_date DATE := (now() AT TIME ZONE 'America/Sao_Paulo')::DATE + 120;
+  v_far_future_date DATE := (now() AT TIME ZONE 'America/Sao_Paulo')::DATE + 181;
   v_past_date DATE := (now() AT TIME ZONE 'America/Sao_Paulo')::DATE - 1;
   v_book_res JSONB;
   v_track_res JSONB;
+  v_lookup_res JSONB;
   v_avail_status TEXT;
+  v_anon_blocked_tables TEXT[];
+  v_anon_exposed_fns TEXT[];
   v_blocked BOOLEAN;
   v_err_detail TEXT;
 BEGIN
@@ -95,6 +100,7 @@ BEGIN
         'service_categories',
         'catalog_services',
         'showcase_items',
+        'site_content',
         'customers',
         'vehicles',
         'budgets',
@@ -120,14 +126,14 @@ BEGIN
     IF COALESCE(array_length(v_missing, 1), 0) = 0 THEN
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '1. Estrutura',
-        'verificacao', 'Existência das 17 tabelas principais no schema public',
+        'verificacao', 'Existência das 18 tabelas principais no schema public',
         'status', 'PASSOU',
-        'detalhes', 'Todas as 17 tabelas definidas em schema.sql estão presentes.'
+        'detalhes', 'Todas as 18 tabelas (incluindo site_content) definidas em schema.sql estão presentes.'
       ));
     ELSE
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '1. Estrutura',
-        'verificacao', 'Existência das 17 tabelas principais no schema public',
+        'verificacao', 'Existência das 18 tabelas principais no schema public',
         'status', 'FALHOU',
         'detalhes', 'Tabelas ausentes: ' || array_to_string(v_missing, ', ')
       ));
@@ -220,6 +226,7 @@ BEGIN
         'service_categories',
         'catalog_services',
         'showcase_items',
+        'site_content',
         'customers',
         'vehicles',
         'budgets',
@@ -245,14 +252,14 @@ BEGIN
     IF COALESCE(array_length(v_missing_rls, 1), 0) = 0 THEN
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '2. Segurança (RLS)',
-        'verificacao', 'Row Level Security (relrowsecurity = true) em todas as tabelas',
+        'verificacao', 'Row Level Security (relrowsecurity = true) nas 18 tabelas',
         'status', 'PASSOU',
-        'detalhes', 'RLS ativado em 100% das tabelas do schema public.'
+        'detalhes', 'RLS ativado em 100% das 18 tabelas do schema public (incluindo site_content).'
       ));
     ELSE
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '2. Segurança (RLS)',
-        'verificacao', 'Row Level Security (relrowsecurity = true) em todas as tabelas',
+        'verificacao', 'Row Level Security (relrowsecurity = true) nas 18 tabelas',
         'status', 'FALHOU',
         'detalhes', 'Tabelas sem RLS: ' || array_to_string(v_missing_rls, ', ')
       ));
@@ -268,7 +275,7 @@ BEGIN
         AND c.relname = ANY(ARRAY[
           'employees', 'workshop_settings', 'structure_highlights',
           'service_categories', 'catalog_services', 'showcase_items',
-          'customers', 'vehicles', 'budgets', 'budget_items',
+          'site_content', 'customers', 'vehicles', 'budgets', 'budget_items',
           'service_orders', 'service_order_items', 'agenda_slots',
           'payment_methods', 'recurring_expenses', 'purchases',
           'financial_transactions'
@@ -284,32 +291,36 @@ BEGIN
     IF COALESCE(array_length(v_missing_policies, 1), 0) = 0 THEN
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '2. Segurança (RLS)',
-        'verificacao', 'Políticas RLS ativas em todas as tabelas',
+        'verificacao', 'Políticas RLS ativas em todas as 18 tabelas',
         'status', 'PASSOU',
-        'detalhes', 'Todas as tabelas possuem políticas configuradas.'
+        'detalhes', 'Todas as 18 tabelas possuem políticas configuradas.'
       ));
     ELSE
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '2. Segurança (RLS)',
-        'verificacao', 'Políticas RLS ativas em todas as tabelas',
+        'verificacao', 'Políticas RLS ativas em todas as 18 tabelas',
         'status', 'FALHOU',
         'detalhes', 'Tabelas sem nenhuma política: ' || array_to_string(v_missing_policies, ', ')
       ));
     END IF;
 
-    -- Leitura pública (SELECT anon + policy pública) para o Portal do Cliente
+    -- Leitura pública (SELECT anon + policy pública) para o Portal do Cliente (sem escrita)
     SELECT ARRAY(
       SELECT tbl
       FROM unnest(ARRAY[
         'workshop_settings',
         'structure_highlights',
         'showcase_items',
+        'site_content',
         'service_categories',
         'catalog_services'
       ]) AS tbl
       WHERE NOT (
         to_regclass('public.' || tbl) IS NOT NULL
         AND has_table_privilege('anon', 'public.' || tbl, 'SELECT')
+        AND NOT has_table_privilege('anon', 'public.' || tbl, 'INSERT')
+        AND NOT has_table_privilege('anon', 'public.' || tbl, 'UPDATE')
+        AND NOT has_table_privilege('anon', 'public.' || tbl, 'DELETE')
         AND EXISTS (
           SELECT 1
           FROM pg_policies p
@@ -324,30 +335,35 @@ BEGIN
     IF COALESCE(array_length(v_missing_grants, 1), 0) = 0 THEN
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '2. Segurança (RLS)',
-        'verificacao', 'Leitura pública (anon SELECT + RLS) para Portal (empresa/vitrine/catálogo)',
+        'verificacao', 'Leitura pública (somente SELECT para anon) nas 6 tabelas do Portal',
         'status', 'PASSOU',
-        'detalhes', 'Visitantes conseguem ler workshop_settings, vitrine e catálogo sem expor dados sensíveis.'
+        'detalhes', 'Visitantes têm apenas leitura nas 6 tabelas públicas (incluindo site_content), sem permissão de escrita.'
       ));
     ELSE
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '2. Segurança (RLS)',
-        'verificacao', 'Leitura pública (anon SELECT + RLS) para Portal (empresa/vitrine/catálogo)',
+        'verificacao', 'Leitura pública (somente SELECT para anon) nas 6 tabelas do Portal',
         'status', 'FALHOU',
-        'detalhes', 'Sem leitura pública completa em: ' || array_to_string(v_missing_grants, ', ') || '. Rode fix_services_catalog.sql e 20261219_0441_portal_settings_public_read.sql.'
+        'detalhes', 'Privilégios fora do padrão em: ' || array_to_string(v_missing_grants, ', ') || '. Rode 20261220_1000_blindagem_seguranca_producao.sql.'
       ));
     END IF;
 
-    -- Bloqueio de leitura anônima direta em tabelas privadas (PII / Financeiro)
+    -- Bloqueio de políticas anônimas nas 12 tabelas privadas (PII / Operação / Financeiro)
     SELECT ARRAY(
       SELECT tbl
       FROM unnest(ARRAY[
         'employees',
         'customers',
         'vehicles',
-        'service_orders',
         'budgets',
-        'financial_transactions',
-        'purchases'
+        'budget_items',
+        'service_orders',
+        'service_order_items',
+        'agenda_slots',
+        'payment_methods',
+        'recurring_expenses',
+        'purchases',
+        'financial_transactions'
       ]) AS tbl
       WHERE EXISTS (
         SELECT 1
@@ -356,21 +372,97 @@ BEGIN
           AND p.tablename = tbl
           AND ('anon' = ANY(p.roles) OR 'public' = ANY(p.roles))
       )
+      OR has_table_privilege('anon', 'public.' || tbl, 'SELECT')
+      OR has_table_privilege('anon', 'public.' || tbl, 'INSERT')
+      OR has_table_privilege('anon', 'public.' || tbl, 'UPDATE')
+      OR has_table_privilege('anon', 'public.' || tbl, 'DELETE')
     ) INTO v_missing;
 
     IF COALESCE(array_length(v_missing, 1), 0) = 0 THEN
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '2. Segurança (RLS)',
-        'verificacao', 'Proteção de tabelas sensíveis contra acesso anônimo direto',
+        'verificacao', 'Bloqueio de anon (RLS + REVOKE ALL) nas 12 tabelas privadas',
         'status', 'PASSOU',
-        'detalhes', 'Nenhuma tabela de PII, equipe ou financeiro possui política liberada para anon.'
+        'detalhes', 'Nenhuma das 12 tabelas privadas possui política ou privilégio direto liberado para anon.'
       ));
     ELSE
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '2. Segurança (RLS)',
-        'verificacao', 'Proteção de tabelas sensíveis contra acesso anônimo direto',
+        'verificacao', 'Bloqueio de anon (RLS + REVOKE ALL) nas 12 tabelas privadas',
         'status', 'FALHOU',
-        'detalhes', 'ATENÇÃO — Políticas expostas para anon/public em: ' || array_to_string(v_missing, ', ')
+        'detalhes', 'ATENÇÃO — Exposição para anon em: ' || array_to_string(v_missing, ', ') || '. Rode 20261220_1000_blindagem_seguranca_producao.sql.'
+      ));
+    END IF;
+
+    -- Teste ativo de bloqueio com SET LOCAL ROLE anon
+    v_anon_blocked_tables := ARRAY[]::TEXT[];
+    DECLARE
+      v_tbl TEXT;
+      v_role_swapped BOOLEAN := FALSE;
+    BEGIN
+      FOR v_tbl IN SELECT unnest(ARRAY['employees', 'customers', 'vehicles', 'service_orders', 'budgets', 'agenda_slots', 'financial_transactions']) LOOP
+        BEGIN
+          SET LOCAL ROLE anon;
+          v_role_swapped := TRUE;
+          EXECUTE format('SELECT 1 FROM public.%I LIMIT 1', v_tbl);
+          RESET ROLE;
+          v_role_swapped := FALSE;
+          v_anon_blocked_tables := array_append(v_anon_blocked_tables, v_tbl);
+        EXCEPTION
+          WHEN insufficient_privilege THEN
+            IF v_role_swapped THEN
+              RESET ROLE;
+              v_role_swapped := FALSE;
+            END IF;
+          WHEN OTHERS THEN
+            IF v_role_swapped THEN
+              RESET ROLE;
+              v_role_swapped := FALSE;
+            END IF;
+        END;
+      END LOOP;
+    END;
+
+    IF COALESCE(array_length(v_anon_blocked_tables, 1), 0) = 0 THEN
+      v_results := v_results || jsonb_build_array(jsonb_build_object(
+        'categoria', '2. Segurança (RLS)',
+        'verificacao', 'Simulação ativa SET LOCAL ROLE anon nas tabelas privadas',
+        'status', 'PASSOU',
+        'detalhes', 'Papel anon recebeu bloqueio (insufficient_privilege) ao tentar ler diretamente as tabelas privadas.'
+      ));
+    ELSE
+      v_results := v_results || jsonb_build_array(jsonb_build_object(
+        'categoria', '2. Segurança (RLS)',
+        'verificacao', 'Simulação ativa SET LOCAL ROLE anon nas tabelas privadas',
+        'status', 'FALHOU',
+        'detalhes', 'Papel anon conseguiu executar SELECT direto em: ' || array_to_string(v_anon_blocked_tables, ', ')
+      ));
+    END IF;
+
+    -- Verifica que funções auxiliares de autorização não são executáveis por anon
+    SELECT ARRAY(
+      SELECT f.sig
+      FROM (VALUES
+        ('public.is_active_employee()'),
+        ('public.has_permission(text, text)'),
+        ('public.has_any_finance_permission()')
+      ) AS f(sig)
+      WHERE has_function_privilege('anon', f.sig, 'EXECUTE')
+    ) INTO v_anon_exposed_fns;
+
+    IF COALESCE(array_length(v_anon_exposed_fns, 1), 0) = 0 THEN
+      v_results := v_results || jsonb_build_array(jsonb_build_object(
+        'categoria', '2. Segurança (RLS)',
+        'verificacao', 'Funções auxiliares de autorização bloqueadas para anon',
+        'status', 'PASSOU',
+        'detalhes', 'is_active_employee, has_permission e has_any_finance_permission restritas a authenticated.'
+      ));
+    ELSE
+      v_results := v_results || jsonb_build_array(jsonb_build_object(
+        'categoria', '2. Segurança (RLS)',
+        'verificacao', 'Funções auxiliares de autorização bloqueadas para anon',
+        'status', 'FALHOU',
+        'detalhes', 'Funções ainda executáveis por anon: ' || array_to_string(v_anon_exposed_fns, ', ')
       ));
     END IF;
 
@@ -581,25 +673,30 @@ BEGIN
         'Teste automatizado em transação revertida'
       );
 
-      IF (v_book_res->'order'->>'id') IS NOT NULL AND (v_book_res->'slot'->>'id') IS NOT NULL THEN
+      IF (v_book_res->'order'->>'id') IS NOT NULL
+         AND (v_book_res->'slot'->>'id') IS NOT NULL
+         AND NOT ((v_book_res->'order') ? 'whatsapp')
+         AND NOT ((v_book_res->'order') ? 'pin')
+         AND NOT ((v_book_res->'slot') ? 'whatsapp')
+         AND NOT ((v_book_res->'slot') ? 'pin') THEN
         v_results := v_results || jsonb_build_array(jsonb_build_object(
           'categoria', '5. Funções RPC',
-          'verificacao', 'book_from_portal: cria cliente, veículo, OS e slot ocupado',
+          'verificacao', 'book_from_portal: cria registro e omite PII (whatsapp/pin) no retorno',
           'status', 'PASSOU',
-          'detalhes', format('OS #%s criada para placa %s em %s às 10:00.', v_book_res->'order'->>'number', v_book_res->'order'->>'placa', v_test_date)
+          'detalhes', format('OS #%s criada para placa %s em %s às 10:00 sem expor whatsapp/pin.', v_book_res->'order'->>'number', v_book_res->'order'->>'placa', v_test_date)
         ));
       ELSE
         v_results := v_results || jsonb_build_array(jsonb_build_object(
           'categoria', '5. Funções RPC',
-          'verificacao', 'book_from_portal: cria cliente, veículo, OS e slot ocupado',
+          'verificacao', 'book_from_portal: cria registro e omite PII (whatsapp/pin) no retorno',
           'status', 'FALHOU',
-          'detalhes', 'Retorno inesperado da RPC: ' || COALESCE(v_book_res::TEXT, 'NULL')
+          'detalhes', 'Retorno inesperado ou expondo whatsapp/pin: ' || COALESCE(v_book_res::TEXT, 'NULL')
         ));
       END IF;
     EXCEPTION WHEN OTHERS THEN
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '5. Funções RPC',
-        'verificacao', 'book_from_portal: cria cliente, veículo, OS e slot ocupado',
+        'verificacao', 'book_from_portal: cria registro e omite PII (whatsapp/pin) no retorno',
         'status', 'FALHOU',
         'detalhes', SQLERRM
       ));
@@ -626,29 +723,58 @@ BEGIN
       ));
     END;
 
-    -- 5c) find_customer_tracking deve localizar OS + agendamento por WhatsApp + PIN
+    -- 5c) find_customer_tracking deve localizar OS + agendamento e omitir whatsapp/cpfCnpj/pin/lancadoNoCaixa
     BEGIN
       v_track_res := public.find_customer_tracking('(31) 99887-7665', '4321');
       IF jsonb_array_length(COALESCE(v_track_res->'orders', '[]'::jsonb)) >= 1
-         AND jsonb_array_length(COALESCE(v_track_res->'upcomingSlots', '[]'::jsonb)) >= 1 THEN
+         AND jsonb_array_length(COALESCE(v_track_res->'upcomingSlots', '[]'::jsonb)) >= 1
+         AND NOT ((v_track_res->'orders'->0) ? 'whatsapp')
+         AND NOT ((v_track_res->'orders'->0) ? 'cpfCnpj')
+         AND NOT ((v_track_res->'orders'->0) ? 'pin')
+         AND NOT ((v_track_res->'orders'->0) ? 'lancadoNoCaixa')
+         AND NOT ((v_track_res->'upcomingSlots'->0) ? 'whatsapp')
+         AND NOT ((v_track_res->'upcomingSlots'->0) ? 'pin') THEN
         v_results := v_results || jsonb_build_array(jsonb_build_object(
           'categoria', '5. Funções RPC',
-          'verificacao', 'find_customer_tracking: consulta OS e agendamento por WhatsApp + PIN',
+          'verificacao', 'find_customer_tracking: consulta por WhatsApp + PIN sem expor PII/campos internos',
           'status', 'PASSOU',
-          'detalhes', format('Encontradas %s OS e %s agenda(s).', jsonb_array_length(v_track_res->'orders'), jsonb_array_length(v_track_res->'upcomingSlots'))
+          'detalhes', format('Encontradas %s OS e %s agenda(s), sem whatsapp, cpfCnpj, pin ou lancadoNoCaixa.', jsonb_array_length(v_track_res->'orders'), jsonb_array_length(v_track_res->'upcomingSlots'))
         ));
       ELSE
         v_results := v_results || jsonb_build_array(jsonb_build_object(
           'categoria', '5. Funções RPC',
-          'verificacao', 'find_customer_tracking: consulta OS e agendamento por WhatsApp + PIN',
+          'verificacao', 'find_customer_tracking: consulta por WhatsApp + PIN sem expor PII/campos internos',
           'status', 'FALHOU',
-          'detalhes', 'Tracking não retornou a OS/agendamento recém-criados: ' || COALESCE(v_track_res::TEXT, 'NULL')
+          'detalhes', 'Retorno vazio ou contendo campos sensíveis: ' || COALESCE(v_track_res::TEXT, 'NULL')
         ));
       END IF;
     EXCEPTION WHEN OTHERS THEN
       v_results := v_results || jsonb_build_array(jsonb_build_object(
         'categoria', '5. Funções RPC',
-        'verificacao', 'find_customer_tracking: consulta OS e agendamento por WhatsApp + PIN',
+        'verificacao', 'find_customer_tracking: consulta por WhatsApp + PIN sem expor PII/campos internos',
+        'status', 'FALHOU',
+        'detalhes', SQLERRM
+      ));
+    END;
+
+    -- 5c.1) find_customer_tracking e lookup_service_order_by_whatsapp_pin rejeitam PIN não numérico
+    BEGIN
+      v_track_res := public.find_customer_tracking('(31) 99887-7665', 'abcd');
+      v_lookup_res := public.lookup_service_order_by_whatsapp_pin('(31) 99887-7665', 'abcd');
+
+      v_results := v_results || jsonb_build_array(jsonb_build_object(
+        'categoria', '5. Funções RPC',
+        'verificacao', 'RPCs de consulta: rejeitam PIN não numérico (ex.: ''abcd'')',
+        'status', CASE
+          WHEN jsonb_array_length(COALESCE(v_track_res->'orders', '[]'::jsonb)) = 0 AND v_lookup_res IS NULL THEN 'PASSOU'
+          ELSE 'FALHOU'
+        END,
+        'detalhes', 'Consultas com PIN inválido retornaram vazio/NULL corretamente.'
+      ));
+    EXCEPTION WHEN OTHERS THEN
+      v_results := v_results || jsonb_build_array(jsonb_build_object(
+        'categoria', '5. Funções RPC',
+        'verificacao', 'RPCs de consulta: rejeitam PIN não numérico (ex.: ''abcd'')',
         'status', 'FALHOU',
         'detalhes', SQLERRM
       ));
@@ -706,6 +832,109 @@ BEGIN
       'verificacao', 'book_from_portal: bloqueia agendamento em data passada (horário de Brasília)',
       'status', CASE WHEN v_blocked THEN 'PASSOU' ELSE 'FALHOU' END,
       'detalhes', CASE WHEN v_blocked THEN 'Bloqueado pela RPC: ' || v_err_detail ELSE 'ERRO: RPC permitiu agendamento retroativo.' END
+    ));
+
+    -- 5f) book_from_portal acima de +180 dias DEVE ser bloqueado
+    v_blocked := FALSE;
+    v_err_detail := '';
+    BEGIN
+      PERFORM public.book_from_portal(
+        'Cliente Data Distante',
+        '(31) 95555-3333',
+        'FUT-1A22',
+        'Volvo FH 460',
+        'Revisão Geral',
+        v_far_future_date,
+        '10:00:00'::TIME,
+        '1234',
+        NULL
+      );
+    EXCEPTION WHEN OTHERS THEN
+      v_blocked := TRUE;
+      v_err_detail := SQLERRM;
+    END;
+
+    v_results := v_results || jsonb_build_array(jsonb_build_object(
+      'categoria', '5. Funções RPC',
+      'verificacao', 'book_from_portal: bloqueia agendamento acima de +180 dias',
+      'status', CASE WHEN v_blocked THEN 'PASSOU' ELSE 'FALHOU' END,
+      'detalhes', CASE WHEN v_blocked THEN 'Bloqueado pela RPC: ' || v_err_detail ELSE 'ERRO: RPC permitiu data além do limite de 180 dias.' END
+    ));
+
+    -- 5g) book_from_portal rejeita PIN não numérico e placa inválida
+    v_blocked := FALSE;
+    BEGIN
+      PERFORM public.book_from_portal(
+        'Cliente PIN Invalido',
+        '(31) 95555-2222',
+        'PIN-1A23',
+        'Scania R500',
+        'Revisão',
+        v_test_date,
+        '11:00:00'::TIME,
+        '12ab',
+        NULL
+      );
+    EXCEPTION WHEN OTHERS THEN
+      v_blocked := TRUE;
+    END;
+
+    v_results := v_results || jsonb_build_array(jsonb_build_object(
+      'categoria', '5. Funções RPC',
+      'verificacao', 'book_from_portal: rejeita PIN não numérico (ex.: ''12ab'')',
+      'status', CASE WHEN v_blocked THEN 'PASSOU' ELSE 'FALHOU' END,
+      'detalhes', CASE WHEN v_blocked THEN 'Validação estrita bloqueou PIN alfanumérico.' ELSE 'ERRO: RPC aceitou PIN não numérico.' END
+    ));
+
+    v_blocked := FALSE;
+    BEGIN
+      PERFORM public.book_from_portal(
+        'Cliente Placa Invalida',
+        '(31) 95555-1111',
+        '123',
+        'Scania R500',
+        'Revisão',
+        v_test_date,
+        '11:00:00'::TIME,
+        '1234',
+        NULL
+      );
+    EXCEPTION WHEN OTHERS THEN
+      v_blocked := TRUE;
+    END;
+
+    v_results := v_results || jsonb_build_array(jsonb_build_object(
+      'categoria', '5. Funções RPC',
+      'verificacao', 'book_from_portal: rejeita placa fora do padrão BR/Mercosul',
+      'status', CASE WHEN v_blocked THEN 'PASSOU' ELSE 'FALHOU' END,
+      'detalhes', CASE WHEN v_blocked THEN 'Validação regex bloqueou placa inválida.' ELSE 'ERRO: RPC aceitou placa fora do padrão.' END
+    ));
+
+    -- 5h) book_from_portal bloqueia tomada indevida de placa já vinculada a outro cliente
+    v_blocked := FALSE;
+    v_err_detail := '';
+    BEGIN
+      PERFORM public.book_from_portal(
+        'Outro Cliente Tentando Placa',
+        '(31) 94444-3333',
+        'AUD-1B23',
+        'Volvo FH 540 2024',
+        'Revisão Indevida',
+        v_test_date,
+        '11:00:00'::TIME,
+        '9999',
+        NULL
+      );
+    EXCEPTION WHEN OTHERS THEN
+      v_blocked := TRUE;
+      v_err_detail := SQLERRM;
+    END;
+
+    v_results := v_results || jsonb_build_array(jsonb_build_object(
+      'categoria', '5. Funções RPC',
+      'verificacao', 'book_from_portal: bloqueia sequestro de placa de outro cliente',
+      'status', CASE WHEN v_blocked THEN 'PASSOU' ELSE 'FALHOU' END,
+      'detalhes', CASE WHEN v_blocked THEN 'Bloqueado pela RPC: ' || v_err_detail ELSE 'ERRO CRÍTICO: outro WhatsApp assumiu a placa AUD-1B23!' END
     ));
 
     -- -------------------------------------------------------------------------
@@ -867,3 +1096,5 @@ SELECT
   detalhes
 FROM _audit_results
 ORDER BY ordem;
+
+ROLLBACK;

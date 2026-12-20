@@ -33,6 +33,7 @@ import {
 import { FINANCE_SUB_ITEMS } from './AdminLayout';
 import { CashierSettleModal } from './CashierSettleModal';
 import { Icon } from './Icon';
+import { useToast } from './ToastProvider';
 import { TransactionModal } from './TransactionModal';
 
 export type FinancePeriodFilter = 'hoje' | '7dias' | '30dias' | 'mes' | 'todos';
@@ -227,6 +228,7 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
   onEditOrder,
   onPrintOrder,
 }) => {
+  const { toast } = useToast();
   const allowedSubTabs = useMemo(
     () => getAllowedFinanceSubTabs(permissions),
     [permissions]
@@ -268,9 +270,6 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
   const [settleTargetTx, setSettleTargetTx] = useState<FinancialTransaction | null>(null);
   const [settlingSubmitting, setSettlingSubmitting] = useState(false);
   const [txDeleteTarget, setTxDeleteTarget] = useState<FinancialTransaction | null>(null);
-  const [feedback, setFeedback] = useState<{ text: string; actionSubTab?: FinanceSubTab } | null>(
-    null
-  );
 
   // Purchase CRUD Modal
   const [purchaseModalOpen, setPurchaseModalOpen] = useState(false);
@@ -897,9 +896,7 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
     const targetList = listToExport || reportTransactions;
     const targetLabel = label || reportPeriod;
     await oficinaService.exportFinanceCsv(targetLabel, targetList);
-    setFeedback({
-      text: `Backup CSV financeiro (${targetList.length} lançamentos) exportado com sucesso.`,
-    });
+    toast.success(`Backup CSV financeiro (${targetList.length} lançamentos) exportado com sucesso.`);
   };
 
   const handleSettle = (tx: FinancialTransaction) => {
@@ -908,12 +905,11 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
 
   const handleReverse = async (tx: FinancialTransaction) => {
     await onReverseTransaction(tx.id);
-    setFeedback({
-      text:
-        tx.tipo === 'Receita' && tx.osNumero
-          ? `Lançamento "${tx.descricao}" estornado e OS #${tx.osNumero} liberada para novo lançamento no caixa.`
-          : `Lançamento "${tx.descricao}" marcado como Estornado e removido dos totais.`,
-    });
+    toast.success(
+      tx.tipo === 'Receita' && tx.osNumero
+        ? `Lançamento "${tx.descricao}" estornado e OS #${tx.osNumero} liberada para novo lançamento no caixa.`
+        : `Lançamento "${tx.descricao}" marcado como Estornado e removido dos totais.`
+    );
   };
 
   // Purchase Handlers
@@ -967,12 +963,17 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
     });
 
     setPurchaseModalOpen(false);
-    setFeedback({
-      text: editingPurchase
+    toast.success(
+      editingPurchase
         ? `Compra "${purDescricao.trim()}" atualizada e sincronizada em Contas a Pagar.`
         : `Compra "${purDescricao.trim()}" salva e lançada automaticamente em Contas a Pagar.`,
-      actionSubTab: 'contas-pagar',
-    });
+      allowedSubTabs.includes('contas-pagar')
+        ? {
+            actionLabel: 'Ver em Contas a Pagar',
+            onAction: () => onChangeSubTab('contas-pagar'),
+          }
+        : undefined
+    );
   };
 
   // Payment Method Handlers
@@ -1010,11 +1011,11 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
       ativo: pmAtivo,
     });
     setPmModalOpen(false);
-    setFeedback({
-      text: editingPm
+    toast.success(
+      editingPm
         ? `Forma de pagamento "${pmNome.trim()}" atualizada.`
-        : `Forma de pagamento "${pmNome.trim()}" cadastrada.`,
-    });
+        : `Forma de pagamento "${pmNome.trim()}" cadastrada.`
+    );
   };
 
   // Recurring Expense Handlers
@@ -1061,34 +1062,38 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
       ultimoMesGerado: editingRec?.ultimoMesGerado,
     });
     setRecModalOpen(false);
-    setFeedback({
-      text: editingRec
+    toast.success(
+      editingRec
         ? `Conta fixa "${recDescricao.trim()}" atualizada.`
-        : `Conta fixa "${recDescricao.trim()}" adicionada às recorrências.`,
-    });
+        : `Conta fixa "${recDescricao.trim()}" adicionada às recorrências.`
+    );
   };
 
   const handleGenerateMonthly = async () => {
     const res = await onGenerateMonthlyRecurring(targetMonthYM);
+    const goToPayablesAction = allowedSubTabs.includes('contas-pagar')
+      ? {
+          actionLabel: 'Ver em Contas a Pagar',
+          onAction: () => onChangeSubTab('contas-pagar'),
+        }
+      : undefined;
     if (res.createdCount === 0 && res.skippedCount === 0) {
-      setFeedback({
-        text: `Nenhuma regra ativa cadastrada para gerar lançamentos em ${res.monthLabel}.`,
-      });
+      toast.error(`Nenhuma regra ativa cadastrada para gerar lançamentos em ${res.monthLabel}.`);
       return;
     }
     if (res.createdCount === 0) {
-      setFeedback({
-        text: `Todas as ${res.skippedCount} parcelas de ${res.monthLabel} já haviam sido geradas em Contas a Pagar (sem duplicidade).`,
-        actionSubTab: 'contas-pagar',
-      });
+      toast.success(
+        `Todas as ${res.skippedCount} parcelas de ${res.monthLabel} já haviam sido geradas em Contas a Pagar (sem duplicidade).`,
+        goToPayablesAction
+      );
       return;
     }
-    setFeedback({
-      text: `${res.createdCount} lançamento(s) pendente(s) gerado(s) para ${res.monthLabel} em Contas a Pagar${
+    toast.success(
+      `${res.createdCount} lançamento(s) pendente(s) gerado(s) para ${res.monthLabel} em Contas a Pagar${
         res.skippedCount > 0 ? ` (${res.skippedCount} já existente(s) ignorado(s))` : ''
       }.`,
-      actionSubTab: 'contas-pagar',
-    });
+      goToPayablesAction
+    );
   };
 
   const renderPeriodFilter = (
@@ -1369,40 +1374,6 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
           )}
         </div>
       </section>
-
-      {feedback && (
-        <div
-          role="status"
-          className="rounded-lg bg-[#0E2B52] text-[#93C5FD] p-gutter-md border border-[var(--color-blue-bright)]/40 flex flex-wrap items-center justify-between gap-gutter-sm"
-        >
-          <div className="flex items-center gap-gutter-sm">
-            <Icon name="info" className="text-[20px] shrink-0" />
-            <p className="font-body text-body-md">{feedback.text}</p>
-          </div>
-          <div className="flex items-center gap-3 ml-auto">
-            {feedback.actionSubTab && allowedSubTabs.includes(feedback.actionSubTab) && (
-              <button
-                type="button"
-                onClick={() => {
-                  const target = feedback.actionSubTab!;
-                  setFeedback(null);
-                  onChangeSubTab(target);
-                }}
-                className="min-h-[34px] px-3 py-1 rounded-lg bg-[#0052CC] text-white font-medium font-label text-label-sm hover:bg-[#1A73E8] transition-colors"
-              >
-                Ver em Contas a Pagar
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="bg-transparent border-0 px-2 py-1 rounded-md font-label text-label-md hover:bg-white/10 transition-colors"
-            >
-              Fechar
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* =================================================================== */}
       {/* SUB-ABA 1: CONTAS A RECEBER (visao-geral)                           */}
@@ -2532,9 +2503,9 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
                                         handleSettle(linkedTx);
                                       } else {
                                         await onSettleTransaction(pur.transactionId!);
-                                        setFeedback({
-                                          text: `Compra "${pur.descricao}" marcada como paga em Compras e Contas a Pagar.`,
-                                        });
+                                        toast.success(
+                                          `Compra "${pur.descricao}" marcada como paga em Compras e Contas a Pagar.`
+                                        );
                                       }
                                     }}
                                     className="bg-transparent border-0 px-2 py-1 rounded-md text-[#18B818]/90 hover:text-[#18B818] hover:bg-[#18B818]/10 font-label text-label-sm transition-colors whitespace-nowrap"
@@ -3735,6 +3706,8 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
                     <img
                       src={workshopSettings.logoUrl}
                       alt={resolvedWorkshopName}
+                      loading="lazy"
+                      decoding="async"
                       className="h-12 w-auto max-w-[140px] object-contain"
                     />
                   )}
@@ -3910,15 +3883,15 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
         }}
         onSave={async (tx, recurrence) => {
           await onAddTransaction(tx, recurrence);
-          setFeedback({
-            text: recurrence
+          toast.success(
+            recurrence
               ? `Despesa salva em Contas a Pagar e adicionada às regras recorrentes (${recurrence.frequencia}).`
-              : `${tx.tipo} salva com sucesso no Controle Financeiro.`,
-          });
+              : `${tx.tipo} salva com sucesso no Controle Financeiro.`
+          );
         }}
         onUpdate={async (tx) => {
           await onUpdateTransaction(tx);
-          setFeedback({ text: `Lançamento "${tx.descricao}" atualizado com sucesso.` });
+          toast.success(`Lançamento "${tx.descricao}" atualizado com sucesso.`);
         }}
       />
 
@@ -3966,12 +3939,11 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
               descontoValor,
               taxaPercentual,
             });
-            setFeedback({
-              text:
-                calc.valorDesconto > 0 || calc.valorTaxa > 0
-                  ? `Baixa registrada em "${settleTargetTx.descricao}" (${formaPagamento}) — Valor líquido: ${formatBRL(calc.valorLiquido)}.`
-                  : `Baixa registrada: "${settleTargetTx.descricao}" marcado como Pago / Efetivado.`,
-            });
+            toast.success(
+              calc.valorDesconto > 0 || calc.valorTaxa > 0
+                ? `Baixa registrada em "${settleTargetTx.descricao}" (${formaPagamento}) — Valor líquido: ${formatBRL(calc.valorLiquido)}.`
+                : `Baixa registrada: "${settleTargetTx.descricao}" marcado como Pago / Efetivado.`
+            );
             setSettleTargetTx(null);
           } finally {
             setSettlingSubmitting(false);
@@ -4012,10 +3984,9 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
                 type="button"
                 onClick={async () => {
                   await onDeleteTransaction(txDeleteTarget.id);
-                  setFeedback({
-                    text: `Lançamento "${txDeleteTarget.descricao}" excluído.`,
-                  });
+                  const deletedDesc = txDeleteTarget.descricao;
                   setTxDeleteTarget(null);
+                  toast.success(`Lançamento "${deletedDesc}" excluído.`);
                 }}
                 className="min-h-[42px] px-4 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-medium font-label text-label-md transition-colors"
               >
@@ -4262,10 +4233,9 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
                 type="button"
                 onClick={async () => {
                   await onDeletePurchase(purchaseDeleteTarget.id);
-                  setFeedback({
-                    text: `Compra "${purchaseDeleteTarget.descricao}" removida de Compras e Contas a Pagar.`,
-                  });
+                  const deletedPurDesc = purchaseDeleteTarget.descricao;
                   setPurchaseDeleteTarget(null);
+                  toast.success(`Compra "${deletedPurDesc}" removida de Compras e Contas a Pagar.`);
                 }}
                 className="min-h-[42px] px-4 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-medium font-label text-label-md transition-colors"
               >
@@ -4440,10 +4410,9 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
                 type="button"
                 onClick={async () => {
                   await onDeletePaymentMethod(pmDeleteTarget.id);
-                  setFeedback({
-                    text: `Forma de pagamento "${pmDeleteTarget.nome}" excluída.`,
-                  });
+                  const deletedPmNome = pmDeleteTarget.nome;
                   setPmDeleteTarget(null);
+                  toast.success(`Forma de pagamento "${deletedPmNome}" excluída.`);
                 }}
                 className="min-h-[42px] px-4 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-medium font-label text-label-md transition-colors"
               >
@@ -4668,10 +4637,9 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
                 type="button"
                 onClick={async () => {
                   await onDeleteRecurringExpense(recDeleteTarget.id);
-                  setFeedback({
-                    text: `Regra de recorrência "${recDeleteTarget.descricao}" excluída.`,
-                  });
+                  const deletedRecDesc = recDeleteTarget.descricao;
                   setRecDeleteTarget(null);
+                  toast.success(`Regra de recorrência "${deletedRecDesc}" excluída.`);
                 }}
                 className="min-h-[42px] px-4 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-medium font-label text-label-md transition-colors"
               >

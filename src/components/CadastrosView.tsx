@@ -33,6 +33,7 @@ import {
   YEAR_PLACEHOLDER,
 } from '../utils/formatters';
 import { Icon } from './Icon';
+import { useToast } from './ToastProvider';
 
 interface CadastrosViewProps {
   customers: Customer[];
@@ -53,12 +54,12 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
   onDeleteCustomer,
   onEditOrder,
 }) => {
+  const { toast } = useToast();
   const canEdit = permissions.clientes.cadastrarEditar;
   const canDelete = permissions.clientes.excluir;
   const canViewPatio = permissions.patio.visualizar;
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   // Cliente Drawer State
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -203,7 +204,7 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
       veiculos: validVehicles,
     });
     setDrawerOpen(false);
-    setFeedback(
+    toast.success(
       editingCustomerId
         ? 'Cadastro atualizado e propagado para as OS e agendamentos vinculados.'
         : 'Cliente e veículo(s) cadastrados com sucesso.'
@@ -244,25 +245,6 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
         </div>
 
         <div className="w-full flex flex-col gap-gutter-lg">
-          {feedback && (
-            <div
-              role="status"
-              className="rounded-lg bg-[#0D2E1A] text-[var(--color-green-bright)] p-gutter-md border border-[var(--color-green)]/40 flex items-center justify-between gap-gutter-sm"
-            >
-              <div className="flex items-center gap-gutter-sm">
-                <Icon name="check_circle" filled className="text-[20px] shrink-0" />
-                <p className="font-body text-body-md">{feedback}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFeedback(null)}
-                className="font-label text-label-md underline"
-              >
-                Fechar
-              </button>
-            </div>
-          )}
-
           <div className="flex flex-col gap-gutter-lg">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
                 <label className="relative flex items-center w-full lg:max-w-md">
@@ -906,7 +888,7 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
                   const targetName = customerToDelete.nome;
                   await onDeleteCustomer(customerToDelete.id);
                   setCustomerToDelete(null);
-                  setFeedback(`Cliente "${targetName}" excluído da base.`);
+                  toast.success(`Cliente "${targetName}" excluído da base.`);
                 }}
                 className="min-h-[44px] px-gutter-xl py-gutter-sm rounded-lg bg-[#B91C1C] text-white font-medium font-label text-label-lg hover:bg-[#991B1B] transition-colors"
               >

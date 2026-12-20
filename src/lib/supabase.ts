@@ -40,17 +40,31 @@ export function getSupabaseClient(): SupabaseClient {
   return supabase;
 }
 
+const NOOP_AUTH_STORAGE = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+};
+
+let ephemeralEmployeeClient: SupabaseClient | null = null;
+
 /**
- * Cliente efêmero sem persistência de sessão para criar usuários no Supabase Auth
- * a partir do painel administrativo sem encerrar a sessão do administrador atual.
+ * Cliente secundário singleton sem persistência de sessão para criar usuários no Supabase Auth
+ * a partir do painel administrativo sem encerrar a sessão do administrador atual
+ * e sem disparar avisos de múltiplas instâncias GoTrueClient.
  */
 export function createEphemeralSupabaseClient(): SupabaseClient | null {
   if (!isSupabaseConfigured) return null;
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  });
+  if (!ephemeralEmployeeClient) {
+    ephemeralEmployeeClient = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: 'sb-temp-employee-creator',
+        storage: NOOP_AUTH_STORAGE,
+      },
+    });
+  }
+  return ephemeralEmployeeClient;
 }

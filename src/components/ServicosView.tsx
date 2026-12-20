@@ -3,6 +3,7 @@ import { FULL_ADMIN_PERMISSIONS } from '../services/oficinaService';
 import { CatalogService, UserPermissions } from '../types';
 import { formatBRL } from '../utils/format';
 import { Icon } from './Icon';
+import { useToast } from './ToastProvider';
 
 interface ServicosViewProps {
   services: CatalogService[];
@@ -23,9 +24,8 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
   onAddCategory,
   onToggleServiceOnline,
 }) => {
+  const { toast } = useToast();
   const canManage = permissions.servicos.gerenciar;
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [serviceToDelete, setServiceToDelete] = useState<CatalogService | null>(null);
 
@@ -50,7 +50,6 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
 
   const openServiceModal = (service?: CatalogService) => {
     if (!canManage) return;
-    setErrorMsg(null);
     if (service) {
       setEditingServiceId(service.id);
       setSrvNome(service.nome);
@@ -73,7 +72,6 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
     e.preventDefault();
     if (!canManage) return;
     if (!srvNome.trim()) return;
-    setErrorMsg(null);
     try {
       await onUpsertService({
         id: editingServiceId || `srv-${Date.now()}`,
@@ -84,13 +82,13 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
         ativoOnline: srvAtivo,
       });
       setServicoModalOpen(false);
-      setFeedback(
+      toast.success(
         editingServiceId
           ? 'Serviço atualizado no catálogo.'
           : 'Serviço adicionado ao catálogo com sucesso.'
       );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erro ao salvar serviço no Supabase.');
+      toast.error(err instanceof Error ? err.message : 'Erro ao salvar serviço no Supabase.');
     }
   };
 
@@ -113,7 +111,7 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
       setNewCategoryName('');
       setCategoryError(null);
       setCategoryModalOpen(false);
-      setFeedback(`Categoria "${trimmed}" criada com sucesso.`);
+      toast.success(`Categoria "${trimmed}" criada com sucesso.`);
     } catch (err) {
       setCategoryError(err instanceof Error ? err.message : 'Erro ao criar categoria no Supabase.');
     }
@@ -156,44 +154,6 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
             </div>
           )}
         </div>
-
-        {feedback && (
-          <div
-            role="status"
-            className="rounded-lg bg-[#0D2E1A] text-[var(--color-green-bright)] p-gutter-md border border-[var(--color-green)]/40 flex items-center justify-between gap-gutter-sm"
-          >
-            <div className="flex items-center gap-gutter-sm">
-              <Icon name="check_circle" filled className="text-[20px] shrink-0" />
-              <p className="font-body text-body-md">{feedback}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="font-label text-label-md underline"
-            >
-              Fechar
-            </button>
-          </div>
-        )}
-
-        {errorMsg && (
-          <div
-            role="alert"
-            className="rounded-lg bg-[#2E0D0D] text-[#FCA5A5] p-gutter-md border border-[#B91C1C]/40 flex items-center justify-between gap-gutter-sm"
-          >
-            <div className="flex items-center gap-gutter-sm">
-              <Icon name="error" className="text-[20px] shrink-0" />
-              <p className="font-body text-body-md">{errorMsg}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setErrorMsg(null)}
-              className="font-label text-label-md underline"
-            >
-              Fechar
-            </button>
-          </div>
-        )}
 
         <article className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-color)] p-gutter-lg lg:p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
           {/* Filtro rápido por categoria */}
@@ -312,7 +272,7 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
                               type="button"
                               onClick={async () => {
                                 await onToggleServiceOnline(srv.id);
-                                setFeedback(
+                                toast.success(
                                   `Serviço "${srv.nome}" ${srv.ativoOnline ? 'desativado' : 'ativado'} no portal online.`
                                 );
                               }}
@@ -395,7 +355,7 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
                           type="button"
                           onClick={async () => {
                             await onToggleServiceOnline(srv.id);
-                            setFeedback(
+                            toast.success(
                               `Serviço "${srv.nome}" ${srv.ativoOnline ? 'desativado' : 'ativado'} no portal online.`
                             );
                           }}
@@ -672,14 +632,13 @@ export const ServicosView: React.FC<ServicosViewProps> = ({
                 type="button"
                 onClick={async () => {
                   const targetName = serviceToDelete.nome;
-                  setErrorMsg(null);
                   try {
                     await onDeleteService(serviceToDelete.id);
                     setServiceToDelete(null);
-                    setFeedback(`Serviço "${targetName}" excluído do catálogo.`);
+                    toast.success(`Serviço "${targetName}" excluído do catálogo.`);
                   } catch (err) {
                     setServiceToDelete(null);
-                    setErrorMsg(
+                    toast.error(
                       err instanceof Error ? err.message : 'Erro ao excluir serviço no Supabase.'
                     );
                   }

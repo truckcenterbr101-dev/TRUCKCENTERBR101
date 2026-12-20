@@ -23,7 +23,6 @@ interface AdminLayoutProps {
   activeSection: AdminSection;
   activeFinanceSubTab?: FinanceSubTab;
   mobileTitle: string;
-  mobileIcon?: string;
   workshopOpen: boolean;
   effectiveWorkshopOpen?: boolean;
   operatingHoursLabel?: string;
@@ -35,8 +34,6 @@ interface AdminLayoutProps {
   onBackupCsv: () => void;
   onGoToPortal: () => void;
   onLogout: () => void;
-  backupMessage?: string | null;
-  onClearBackupMessage?: () => void;
   children: React.ReactNode;
 }
 
@@ -46,7 +43,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   activeSection,
   activeFinanceSubTab = 'visao-geral',
   mobileTitle,
-  mobileIcon = 'build',
   workshopOpen,
   effectiveWorkshopOpen,
   operatingHoursLabel = '08:00–18:00',
@@ -58,8 +54,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onBackupCsv,
   onGoToPortal,
   onLogout,
-  backupMessage,
-  onClearBackupMessage,
   children,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -122,10 +116,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden print:h-auto print:overflow-visible flex flex-col lg:flex-row bg-[var(--bg-primary)] text-[var(--text-primary)]">
       {/* Menu Lateral Fixo (Desktop PC) */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-[248px] lg:shrink-0 bg-[var(--bg-surface)] text-[var(--text-primary)] border-r border-[var(--border-color)]">
-        <div className="p-gutter-xl border-b border-[var(--border-color)] flex items-center gap-gutter-md">
+      <aside className="no-print hidden lg:flex lg:flex-col lg:h-screen lg:sticky lg:top-0 lg:w-[248px] lg:shrink-0 bg-[var(--bg-surface)] text-[var(--text-primary)] border-r border-[var(--border-color)]">
+        <div className="shrink-0 p-gutter-xl border-b border-[var(--border-color)] flex items-center gap-gutter-md">
           <div className="w-[40px] h-[40px] rounded-xl bg-[#06111A] border border-[var(--border-color)] flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
             <img
               src={logoUrl || '/logo-truck-center.jpeg'}
@@ -153,7 +147,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           </div>
         </div>
 
-        <nav aria-label="Menu principal" className="flex-1 p-gutter-md flex flex-col gap-gutter-xs">
+        <nav
+          aria-label="Menu principal"
+          className="flex-1 min-h-0 overflow-y-auto p-gutter-md flex flex-col gap-gutter-xs"
+        >
           {navItems.map((item) => {
             const isActive = activeSection === item.key;
             const isFinanceItem = item.key === 'financeiro';
@@ -227,42 +224,43 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             </button>
           )}
 
-          <div className="mt-auto pt-gutter-md border-t border-[var(--border-color)] flex flex-col gap-gutter-xs">
-            {currentEmployee && (
-              <div className="px-gutter-md py-2 mb-1 rounded-md bg-[#06111A] border border-[#1D3549] flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-full bg-[#0E2B52] text-[#93C5FD] flex items-center justify-center shrink-0">
-                  <Icon name="person" className="text-[18px]" />
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="font-label text-label-sm text-[#F4F7F9] truncate">
-                    {currentEmployee.nome}
-                  </span>
-                  <span className="font-body text-[11px] text-[var(--text-secondary)] truncate">
-                    {currentEmployee.cargo}
-                  </span>
-                </div>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={onGoToPortal}
-              className="w-full text-left flex items-center gap-gutter-md min-h-[40px] px-gutter-md py-gutter-xs rounded-md text-[var(--color-blue-bright)] hover:bg-[var(--bg-elevated)] hover:text-white font-label text-label-md transition-colors"
-            >
-              <Icon name="public" className="text-[18px] shrink-0" />
-              <span>Portal do Cliente</span>
-            </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="w-full text-left flex items-center gap-gutter-md min-h-[40px] px-gutter-md py-gutter-xs rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] font-label text-label-md transition-colors"
-            >
-              <Icon name="logout" className="text-[18px] shrink-0" />
-              <span>Sair</span>
-            </button>
-          </div>
         </nav>
 
-        <div className="p-gutter-lg border-t border-[var(--border-color)] flex items-center gap-gutter-sm">
+        <div className="shrink-0 px-gutter-md pt-gutter-md pb-gutter-sm border-t border-[var(--border-color)] flex flex-col gap-gutter-xs">
+          {currentEmployee && (
+            <div className="px-gutter-md py-2 mb-1 rounded-md bg-[#06111A] border border-[#1D3549] flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[#0E2B52] text-[#93C5FD] flex items-center justify-center shrink-0">
+                <Icon name="person" className="text-[18px]" />
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="font-label text-label-sm text-[#F4F7F9] truncate">
+                  {currentEmployee.nome}
+                </span>
+                <span className="font-body text-[11px] text-[var(--text-secondary)] truncate">
+                  {currentEmployee.cargo}
+                </span>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onGoToPortal}
+            className="w-full text-left flex items-center gap-gutter-md min-h-[40px] px-gutter-md py-gutter-xs rounded-md text-[var(--color-blue-bright)] hover:bg-[var(--bg-elevated)] hover:text-white font-label text-label-md transition-colors"
+          >
+            <Icon name="public" className="text-[18px] shrink-0" />
+            <span>Portal do Cliente</span>
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="w-full text-left flex items-center gap-gutter-md min-h-[40px] px-gutter-md py-gutter-xs rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] font-label text-label-md transition-colors"
+          >
+            <Icon name="logout" className="text-[18px] shrink-0" />
+            <span>Sair</span>
+          </button>
+        </div>
+
+        <div className="shrink-0 p-gutter-lg border-t border-[var(--border-color)] flex items-center gap-gutter-sm">
           {(() => {
             const isEffectivelyOpen = effectiveWorkshopOpen ?? workshopOpen;
             const outsideHoursWhileEnabled = workshopOpen && !isEffectivelyOpen;
@@ -453,29 +451,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       )}
 
       {/* Área Principal */}
-      <main className="flex-1 min-w-0 px-page-margin lg:px-gutter-xl py-gutter-lg lg:py-gutter-xl pb-[88px] lg:pb-gutter-xl flex flex-col gap-gutter-xl">
-        {backupMessage && (
-          <div
-            role="status"
-            className="no-print rounded-lg bg-[#0D2E1A] text-[var(--color-green-bright)] p-gutter-md border border-[var(--color-green)]/40 flex items-center justify-between gap-gutter-sm"
-          >
-            <div className="flex items-center gap-gutter-sm min-w-0">
-              <Icon name="check_circle" filled className="text-[20px] shrink-0" />
-              <p className="font-body text-body-md">{backupMessage}</p>
-            </div>
-            {onClearBackupMessage && (
-              <button
-                type="button"
-                onClick={onClearBackupMessage}
-                aria-label="Fechar aviso de backup"
-                title="Fechar"
-                className="bg-transparent border-0 p-1.5 rounded-md text-[#2CE62C] hover:bg-white/10 inline-flex items-center justify-center shrink-0 transition-colors"
-              >
-                <Icon name="close" className="text-[18px]" />
-              </button>
-            )}
-          </div>
-        )}
+      <main className="flex-1 min-w-0 lg:overflow-y-auto lg:h-full print:h-auto print:overflow-visible px-page-margin lg:px-gutter-xl py-gutter-lg lg:py-gutter-xl pb-[88px] lg:pb-gutter-xl flex flex-col gap-gutter-xl">
         {children}
       </main>
 

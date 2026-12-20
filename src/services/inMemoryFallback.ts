@@ -14,6 +14,7 @@ import {
   RecurringExpenseRule,
   ServiceOrder,
   ShowcaseServiceItem,
+  SiteContentConfig,
   StructureHighlight,
   UserPermissions,
   WorkshopSettings,
@@ -27,7 +28,12 @@ import {
   normalizePlate,
   slugifyFilename,
 } from '../utils/format';
-import { EMPTY_WORKSHOP_SETTINGS } from './supabaseMappers';
+import { createDefaultSiteContent, EMPTY_WORKSHOP_SETTINGS } from './supabaseMappers';
+import {
+  formatarLoginCorporativo,
+  HIDDEN_SUPPORT_EMAIL,
+  isHiddenSupportAccount,
+} from '../utils/formatters';
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -59,24 +65,15 @@ export function createInMemoryOficinaService(
     paymentMethods: [],
     recurringExpenses: [],
     employees: [],
-    showcaseTitle: 'Nossa Estrutura, Máquinas e Qualidade',
+    showcaseTitle: 'Estrutura Industrial & Padrão Técnico',
     showcaseSubtitle:
-      'Tecnologia de diagnóstico, ferramental pesado e padrão técnico para manter seu veículo e sua frota rodando com segurança.',
+      'Tecnologia de diagnóstico, ferramental pesado e pátio estruturado para manter sua frota rodando com previsibilidade.',
     highlights: [],
     showcaseItems: [],
+    siteContent: createDefaultSiteContent(EMPTY_WORKSHOP_SETTINGS),
   };
 
   let sessionEmployee: Employee | null = null;
-  let warned = false;
-
-  const warnOnce = () => {
-    if (!warned) {
-      warned = true;
-      console.warn(
-        '[AI Studio] Supabase env vars (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) not configured — running with in-memory fallback.'
-      );
-    }
-  };
 
   const snapshot = (): WorkshopState => clone(state);
 
@@ -140,7 +137,6 @@ export function createInMemoryOficinaService(
     },
 
     async loadState(): Promise<WorkshopState> {
-      warnOnce();
       return snapshot();
     },
 
@@ -154,11 +150,19 @@ export function createInMemoryOficinaService(
       telefone?: string;
       password: string;
     }): Promise<{ ok: boolean; error?: string; employee?: Employee }> {
-      const email = payload.email.trim().toLowerCase();
+      let email = '';
+      try {
+        email = formatarLoginCorporativo(payload.email);
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Informe um usuário válido.',
+        };
+      }
       if (!payload.nome.trim() || !email || payload.password.trim().length < 6) {
         return {
           ok: false,
-          error: 'Informe nome, e-mail válido e senha com pelo menos 6 caracteres.',
+          error: 'Informe nome, usuário válido e senha com pelo menos 6 caracteres.',
         };
       }
       const emp: Employee = {
@@ -188,14 +192,22 @@ export function createInMemoryOficinaService(
       email: string,
       password: string
     ): Promise<{ ok: boolean; error?: string; employee?: Employee }> {
-      const e = email.trim().toLowerCase();
       const p = password.trim();
-      if (!e || !p) {
-        return { ok: false, error: 'Informe seu e-mail e senha de acesso.' };
+      if (!email.trim() || !p) {
+        return { ok: false, error: 'Informe seu usuário e senha de acesso.' };
       }
-      const found = state.employees.find((emp) => emp.email.toLowerCase() === e);
+      let resolvedEmail = '';
+      try {
+        resolvedEmail = formatarLoginCorporativo(email);
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Usuário inválido.',
+        };
+      }
+      const found = state.employees.find((emp) => emp.email.toLowerCase() === resolvedEmail);
       if (!found) {
-        return { ok: false, error: 'E-mail ou senha inválidos.' };
+        return { ok: false, error: 'Usuário ou senha inválidos.' };
       }
       if (found.status !== 'Ativo') {
         return { ok: false, error: 'Este colaborador está Inativo no momento.' };
@@ -215,16 +227,24 @@ export function createInMemoryOficinaService(
         criadoEm?: string;
       }
     ): Promise<{ state: WorkshopState; saved: Employee }> {
-      const existingIdx = payload.id ? state.employees.findIndex((e) => e.id === payload.id) : -1;
+      const cleanEmail = formatarLoginCorporativo(payload.email);
+      const existingIdx = payload.id
+        ? state.employees.findIndex((e) => e.id === payload.id)
+        : state.employees.findIndex((e) => e.email.trim().toLowerCase() === cleanEmail);
+      const prev = existingIdx >= 0 ? state.employees[existingIdx] : undefined;
+      if ((prev && isHiddenSupportAccount(prev)) || cleanEmail === HIDDEN_SUPPORT_EMAIL) {
+        throw new Error('Esta conta de suporte é protegida e não pode ser alterada pela interface.');
+      }
       const saved: Employee = {
-        id: existingIdx >= 0 ? state.employees[existingIdx].id : nextId('emp'),
+        id: prev ? prev.id : nextId('emp'),
         nome: payload.nome.trim(),
         cargo: payload.cargo,
-        email: payload.email.trim().toLowerCase(),
+        email: cleanEmail,
         telefone: payload.telefone?.trim() || '',
+        authLinked: prev ? prev.authLinked : Boolean(payload.senhaProvisoria?.trim()),
         status: payload.status,
         permissoes: normalizePermissionsFn(payload.permissoes, payload.cargo),
-        criadoEm: payload.criadoEm || getTodaySP(),
+        criadoEm: prev?.criadoEm || payload.criadoEm || getTodaySP(),
       };
       if (existingIdx >= 0) {
         state.employees[existingIdx] = saved;
@@ -237,12 +257,19 @@ export function createInMemoryOficinaService(
     async updateEmployeePermissions(employeeId: string, permissoes: UserPermissions): Promise<WorkshopState> {
       const emp = state.employees.find((e) => e.id === employeeId);
       if (emp) {
+        if (isHiddenSupportAccount(emp)) {
+          throw new Error('Esta conta de suporte é protegida e suas permissões não podem ser alteradas pela interface.');
+        }
         emp.permissoes = normalizePermissionsFn(permissoes, emp.cargo);
       }
       return snapshot();
     },
 
     async deleteEmployee(employeeId: string): Promise<WorkshopState> {
+      const target = state.employees.find((e) => e.id === employeeId);
+      if (target && isHiddenSupportAccount(target)) {
+        throw new Error('Esta conta de suporte é protegida e não pode ser excluída pela interface.');
+      }
       state.employees = state.employees.filter((e) => e.id !== employeeId);
       if (sessionEmployee?.id === employeeId) {
         sessionEmployee = null;
@@ -270,16 +297,46 @@ export function createInMemoryOficinaService(
       return snapshot();
     },
 
+    async updateSiteContent(siteContent: SiteContentConfig): Promise<WorkshopState> {
+      state.siteContent = clone(siteContent);
+      state.showcaseTitle = siteContent.showcaseTitle;
+      state.showcaseSubtitle = siteContent.showcaseSubtitle;
+      return snapshot();
+    },
+
+    async fetchPublicPortalContent(currentSettings?: WorkshopSettings): Promise<{
+      siteContent: SiteContentConfig;
+      showcaseItems: ShowcaseServiceItem[];
+      highlights: StructureHighlight[];
+      showcaseTitle: string;
+      showcaseSubtitle: string;
+    }> {
+      const siteContent = state.siteContent
+        ? clone(state.siteContent)
+        : createDefaultSiteContent(currentSettings || state.settings);
+      return {
+        siteContent,
+        showcaseItems: clone(state.showcaseItems),
+        highlights: clone(state.highlights),
+        showcaseTitle: siteContent.showcaseTitle,
+        showcaseSubtitle: siteContent.showcaseSubtitle,
+      };
+    },
+
     async updateShowcaseConfig(payload: {
       showcaseTitle: string;
       showcaseSubtitle: string;
       highlights: StructureHighlight[];
       showcaseItems: ShowcaseServiceItem[];
+      siteContent?: SiteContentConfig;
     }): Promise<WorkshopState> {
-      state.showcaseTitle = payload.showcaseTitle;
-      state.showcaseSubtitle = payload.showcaseSubtitle;
+      state.showcaseTitle = payload.siteContent?.showcaseTitle || payload.showcaseTitle;
+      state.showcaseSubtitle = payload.siteContent?.showcaseSubtitle || payload.showcaseSubtitle;
       state.highlights = clone(payload.highlights);
       state.showcaseItems = clone(payload.showcaseItems);
+      if (payload.siteContent) {
+        state.siteContent = clone(payload.siteContent);
+      }
       return snapshot();
     },
 

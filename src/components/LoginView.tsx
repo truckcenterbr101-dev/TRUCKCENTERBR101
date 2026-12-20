@@ -1,12 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { oficinaService } from '../services/oficinaService';
 import { WorkshopSettings } from '../types';
 import {
+  CORPORATE_USERNAME_PLACEHOLDER,
+  formatarLoginCorporativo,
   formatPhoneBR,
   isValidPhoneBR,
   PHONE_ERROR_MESSAGE,
   PHONE_PLACEHOLDER,
 } from '../utils/formatters';
+import { sanitizePublicErrorMessage, sanitizeSafeImageSrc } from '../utils/security';
 import { Icon } from './Icon';
 
 interface LoginViewProps {
@@ -24,11 +27,12 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [checkingBootstrap, setCheckingBootstrap] = useState(true);
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
-  const [email, setEmail] = useState('');
+  const [usuario, setUsuario] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -47,27 +51,33 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     setError('');
     if (needsBootstrap && telefone.trim() && !isValidPhoneBR(telefone)) {
       setError(PHONE_ERROR_MESSAGE);
       return;
     }
+    submitLockRef.current = true;
     setIsSubmitting(true);
     try {
+      const resolvedEmail = formatarLoginCorporativo(usuario);
       const result = needsBootstrap
         ? await oficinaService.bootstrapFirstAdmin({
             nome,
-            email,
+            email: resolvedEmail,
             telefone: telefone.trim() ? formatPhoneBR(telefone) : '',
             password,
           })
-        : await oficinaService.authenticateAdmin(email, password);
+        : await oficinaService.authenticateAdmin(resolvedEmail, password);
       if (!result.ok) {
-        setError(result.error || 'Falha na autenticação.');
+        setError(sanitizePublicErrorMessage(result.error, 'Falha na autenticação.'));
         return;
       }
       onLoginSuccess();
+    } catch (err) {
+      setError(sanitizePublicErrorMessage(err, 'Falha na autenticação.'));
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -79,7 +89,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <div className="flex items-center gap-gutter-md">
             <div className="w-10 h-10 rounded-xl bg-[#06111A] border border-[var(--border-color)] flex items-center justify-center shrink-0 overflow-hidden">
               <img
-                src={settings?.logoUrl || '/logo-truck-center.jpeg'}
+                src={sanitizeSafeImageSrc(settings?.logoUrl, '/logo-truck-center.jpeg')}
                 alt={settings?.nome || 'Truck Center BR101'}
                 className="w-full h-full object-cover"
               />
@@ -163,22 +173,23 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
               <div className="flex flex-col gap-gutter-xs">
                 <label htmlFor="admin-email" className="font-label text-label-lg text-[var(--text-primary)]">
-                  E-mail
+                  Usuário
                 </label>
                 <div className="relative flex items-center">
                   <Icon
-                    name="mail"
+                    name="person"
                     className="text-[20px] text-[var(--text-secondary)] absolute left-3 pointer-events-none"
                   />
                   <input
                     id="admin-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="characters"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="seuemail@empresa.com.br"
+                    value={usuario}
+                    onChange={(e) => setUsuario(e.target.value)}
+                    placeholder={CORPORATE_USERNAME_PLACEHOLDER}
                     className="w-full min-h-[48px] pl-10 pr-gutter-md py-gutter-sm rounded-md bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 font-body text-body-md focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-green)]/25 focus:outline-none"
                   />
                 </div>

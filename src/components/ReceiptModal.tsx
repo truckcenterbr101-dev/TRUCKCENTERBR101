@@ -8,6 +8,7 @@ import {
   getOsTotals,
   normalizeOperatingHours,
 } from '../utils/format';
+import { sanitizeSafeImageSrc } from '../utils/security';
 import { Icon } from './Icon';
 
 interface ReceiptModalProps {
@@ -78,7 +79,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             >
               {settings.marcaDaguaImagemUrl && (
                 <img
-                  src={settings.marcaDaguaImagemUrl}
+                  src={sanitizeSafeImageSrc(settings.marcaDaguaImagemUrl, '/logo-truck-center.jpeg')}
                   alt=""
                   className="max-w-[260px] max-h-[260px] object-contain opacity-[0.09] grayscale"
                 />
@@ -95,7 +96,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             <div className="flex items-start gap-gutter-md">
               <div className="w-[56px] h-[56px] rounded-xl bg-white border border-[#D1D5DB] flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
                 <img
-                  src={settings.logoUrl || '/logo-truck-center.jpeg'}
+                  src={sanitizeSafeImageSrc(settings.logoUrl, '/logo-truck-center.jpeg')}
                   alt={settings.nome}
                   className="w-full h-full object-cover"
                 />

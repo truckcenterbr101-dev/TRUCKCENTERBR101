@@ -274,6 +274,51 @@ export interface ShowcaseServiceItem {
   badge?: string;
   servicoRelacionado?: string;
   destaqueAcao?: 'green' | 'blue';
+  preco?: number;
+  ativo?: boolean;
+}
+
+export interface SiteHeroMetric {
+  label: string;
+  value: string;
+  sublabel: string;
+}
+
+export type PortalServiceCardIcon =
+  | 'wrench'
+  | 'disc'
+  | 'cpu'
+  | 'droplets'
+  | 'gauge'
+  | 'shield'
+  | 'truck'
+  | 'zap';
+
+export interface PortalServiceCardConfig {
+  id: string;
+  codigo: string;
+  titulo: string;
+  specs: string;
+  descricao: string;
+  icone: PortalServiceCardIcon;
+  ativo: boolean;
+  preSelecionarAgendamento: boolean;
+  servicoRelacionado?: string;
+  destaque?: boolean;
+}
+
+export interface SiteContentConfig {
+  id: string;
+  heroKicker: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroMetrics: SiteHeroMetric[];
+  serviceCards: PortalServiceCardConfig[];
+  whatsappOficial: string;
+  enderecoBr101: string;
+  horarioAtendimento: string;
+  showcaseTitle: string;
+  showcaseSubtitle: string;
 }
 
 export type EmployeeRole =
@@ -340,6 +385,7 @@ export interface Employee {
   email: string;
   telefone: string;
   senhaProvisoria?: string;
+  authLinked?: boolean;
   status: EmployeeStatus;
   permissoes: UserPermissions;
   criadoEm?: string;
@@ -363,6 +409,7 @@ export interface WorkshopState {
   showcaseSubtitle?: string;
   highlights?: StructureHighlight[];
   showcaseItems?: ShowcaseServiceItem[];
+  siteContent?: SiteContentConfig;
 }
 
 export type AdminSection =
