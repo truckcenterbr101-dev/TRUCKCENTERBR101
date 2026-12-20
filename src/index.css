@@ -151,6 +151,9 @@
 html, body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
+  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 .material-symbols-outlined {

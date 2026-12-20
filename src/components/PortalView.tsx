@@ -831,7 +831,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex flex-col relative bg-[#071324] text-[#F8FAFC] font-portal-sans overflow-x-clip">
+    <div className="min-h-screen w-full max-w-full flex flex-col relative bg-[#071324] text-[#F8FAFC] font-portal-sans overflow-x-clip">
       {/* Camada de Fundo Ambientada Fixa: Carretas & Oficina em Desfoque Profundo */}
       <div
         aria-hidden="true"
@@ -846,18 +846,19 @@ export const PortalView: React.FC<PortalViewProps> = ({
       </div>
 
       {/* 1. Top Bar Industrial (Contrato 3 zonas: Marca — Links — Ação) */}
-      <header className="sticky top-0 z-30 bg-[#071324]/85 backdrop-blur-md border-b border-[#1B365D]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-6 sm:gap-8">
+      <header className="sticky top-0 z-30 w-full max-w-full bg-[#071324]/85 backdrop-blur-md border-b border-[#1B365D]">
+        <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-6">
           {/* Zona 1: Logo Verde & Aço + Wordmark em linha única */}
           <a
             href="#topo"
             onClick={(e) => {
               e.preventDefault();
+              setMobileMenuOpen(false);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="inline-flex items-center gap-2.5 group whitespace-nowrap shrink-0"
+            className="min-w-0 flex items-center gap-2 sm:gap-2.5 group"
           >
-            <span className="w-9 h-9 rounded-md overflow-hidden border border-[#10B981]/45 bg-[#0D1F38] shadow-[0_0_16px_rgba(16,185,129,0.2)] shrink-0">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-md overflow-hidden border border-[#10B981]/45 bg-[#0D1F38] shadow-[0_0_16px_rgba(16,185,129,0.2)] shrink-0">
               <img
                 src={safeLogoSrc}
                 alt=""
@@ -869,7 +870,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
                 className="w-full h-full object-cover"
               />
             </span>
-            <span className="font-portal-display text-2xl sm:text-[26px] font-extrabold uppercase tracking-wide text-[#F8FAFC] group-hover:text-[#10B981] transition-colors">
+            <span className="font-portal-display text-sm sm:text-lg lg:text-2xl font-extrabold uppercase tracking-wide text-[#F8FAFC] group-hover:text-[#10B981] transition-colors whitespace-nowrap truncate">
               {workshopName}
             </span>
           </a>
@@ -922,22 +923,23 @@ export const PortalView: React.FC<PortalViewProps> = ({
           </nav>
 
           {/* Zona 3: Ação única + Toggle mobile */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => scrollToBooking('acompanhar')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-[#0D1F38] border border-[#1B365D] text-xs font-medium text-[#E2E8F0] hover:border-[#10B981]/70 hover:text-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-md bg-[#0D1F38] border border-[#1B365D] text-xs font-medium text-[#E2E8F0] hover:border-[#10B981]/70 hover:text-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
             >
-              <Clock className="w-3.5 h-3.5 text-[#38BDF8]" />
-              <span>Acompanhar OS</span>
+              <Clock className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+              <span className="sm:hidden">Acompanhar</span>
+              <span className="hidden sm:inline">Acompanhar OS</span>
             </button>
 
             <button
               type="button"
-              aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu de navegação'}
+              aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-md bg-[#0D1F38] border border-[#1B365D] text-[#F8FAFC] hover:border-[#10B981]/70 transition-colors"
+              className="md:hidden shrink-0 inline-flex items-center justify-center p-2 rounded-lg bg-[#0D1F38] border border-slate-700/80 text-slate-200 hover:border-[#10B981]/70 transition-colors"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -948,41 +950,48 @@ export const PortalView: React.FC<PortalViewProps> = ({
         {mobileMenuOpen && (
           <nav
             aria-label="Menu rápido mobile"
-            className="md:hidden border-t border-[#1B365D] bg-[#0D1F38] px-4 py-3 flex flex-col gap-1"
+            className="md:hidden border-t border-[#1B365D] bg-[#0D1F38] px-3 py-3 flex flex-col gap-1 shadow-xl"
           >
             <button
               type="button"
               onClick={() => scrollToSection('servicos')}
-              className="text-left px-3 py-2.5 rounded-md text-sm font-medium text-[#E2E8F0] hover:bg-[#071324]"
+              className="text-left px-3 py-2.5 rounded-md text-sm font-medium text-[#E2E8F0] hover:bg-[#071324] transition-colors"
             >
               Serviços
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('vitrine')}
-              className="text-left px-3 py-2.5 rounded-md text-sm font-medium text-[#E2E8F0] hover:bg-[#071324]"
+              className="text-left px-3 py-2.5 rounded-md text-sm font-medium text-[#E2E8F0] hover:bg-[#071324] transition-colors"
             >
-              Vitrine de Equipamentos
+              Vitrine
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('estrutura')}
-              className="text-left px-3 py-2.5 rounded-md text-sm font-medium text-[#E2E8F0] hover:bg-[#071324]"
+              className="text-left px-3 py-2.5 rounded-md text-sm font-medium text-[#E2E8F0] hover:bg-[#071324] transition-colors"
             >
-              Estrutura e Garantia
+              Estrutura
             </button>
             <button
               type="button"
               onClick={() => scrollToBooking('agendar')}
-              className="text-left px-3 py-2.5 rounded-md text-sm font-semibold text-[#10B981] hover:bg-[#071324]"
+              className="text-left px-3 py-2.5 rounded-md text-sm font-semibold text-[#10B981] hover:bg-[#071324] transition-colors"
             >
-              Agendar Serviço Agora
+              Agendar Serviço
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToBooking('acompanhar')}
+              className="text-left px-3 py-2.5 rounded-md text-sm font-medium text-[#38BDF8] hover:bg-[#071324] transition-colors"
+            >
+              Acompanhar OS
             </button>
           </nav>
         )}
       </header>
 
-      <main id="topo" className="relative z-10 flex-1 w-full">
+      <main id="topo" className="relative z-10 flex-1 w-full max-w-full overflow-x-hidden">
         {/* 2. Hero Split Assimétrico (Scania / Volvo Trucks Industrial) */}
         <section className="relative overflow-hidden bg-gradient-to-b from-[#071324]/45 via-[#071324]/70 to-[#071324]/92 border-b border-[#1B365D]">
           {/* Atmosfera do Hero: Carretas em profundidade + Brilho Esmeralda + Logo Verde & Aço */}
@@ -1588,14 +1597,14 @@ export const PortalView: React.FC<PortalViewProps> = ({
               <div
                 role="tablist"
                 aria-label="Serviços do portal Truck Center BR101"
-                className="grid grid-cols-2 gap-1.5 p-1.5 rounded-md bg-[#0D1F38] border border-[#1B365D]"
+                className="grid grid-cols-1 sm:grid-cols-2 w-full gap-2 p-1.5 rounded-xl bg-[#0D1F38] border border-[#1B365D]"
               >
                 <button
                   role="tab"
                   type="button"
                   aria-selected={activeTab === 'agendar'}
                   onClick={() => setActiveTab('agendar')}
-                  className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-md text-xs sm:text-sm font-semibold uppercase tracking-wide transition-colors whitespace-nowrap ${
+                  className={`w-full inline-flex items-center justify-center gap-2 text-center text-xs sm:text-sm font-semibold uppercase tracking-wide px-3 py-2.5 leading-tight rounded-lg transition-colors ${
                     activeTab === 'agendar'
                       ? 'bg-[#10B981] text-[#042F2E]'
                       : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#071324]'
@@ -1610,7 +1619,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
                   type="button"
                   aria-selected={activeTab === 'acompanhar'}
                   onClick={() => setActiveTab('acompanhar')}
-                  className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-md text-xs sm:text-sm font-semibold uppercase tracking-wide transition-colors whitespace-nowrap ${
+                  className={`w-full inline-flex items-center justify-center gap-2 text-center text-xs sm:text-sm font-semibold uppercase tracking-wide px-3 py-2.5 leading-tight rounded-lg transition-colors ${
                     activeTab === 'acompanhar'
                       ? 'bg-[#10B981] text-[#042F2E]'
                       : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#071324]'
@@ -1624,7 +1633,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
               {/* Aba 1: Agendar Avaliação */}
               {activeTab === 'agendar' && (
                 <section role="tabpanel" className="flex flex-col gap-4">
-                  <article className="rounded-md bg-[#0D1F38] border border-[#1B365D] p-6 sm:p-8 flex flex-col gap-6">
+                  <article className="rounded-md bg-[#0D1F38] border border-[#1B365D] p-4 sm:p-8 flex flex-col gap-6">
                     <header className="flex flex-col gap-1.5 pb-4 border-b border-[#1B365D]">
                       <h3 className="font-portal-display text-2xl font-bold uppercase tracking-wide text-[#F8FAFC]">
                         Agendar Avaliação
@@ -1975,7 +1984,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
               {/* Aba 2: Acompanhar Meu Veículo */}
               {activeTab === 'acompanhar' && (
                 <section role="tabpanel" className="flex flex-col gap-5">
-                  <article className="rounded-md bg-[#0D1F38] border border-[#1B365D] p-6 sm:p-8 flex flex-col gap-5">
+                  <article className="rounded-md bg-[#0D1F38] border border-[#1B365D] p-4 sm:p-8 flex flex-col gap-5">
                     <header className="flex flex-col gap-1.5 pb-4 border-b border-[#1B365D]">
                       <h3 className="font-portal-display text-2xl font-bold uppercase tracking-wide text-[#F8FAFC]">
                         Consultar Andamento
@@ -2142,10 +2151,10 @@ export const PortalView: React.FC<PortalViewProps> = ({
                         return (
                           <article
                             key={ord.id}
-                            className="rounded-md bg-[#0D1F38] border border-[#1B365D] p-6 flex flex-col gap-6"
+                            className="rounded-md bg-[#0D1F38] border border-[#1B365D] p-4 sm:p-6 flex flex-col gap-6"
                           >
-                            <header className="flex items-start justify-between gap-4">
-                              <div className="flex flex-col gap-1">
+                            <header className="flex flex-wrap items-start justify-between gap-2 sm:gap-4">
+                              <div className="flex flex-col gap-1 min-w-0">
                                 <span className="text-xs font-mono text-[#94A3B8]">
                                   OS #{ord.number} · {ord.cliente}
                                 </span>
@@ -2283,7 +2292,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
                               )}
                             </div>
 
-                            <footer className="pt-4 border-t border-[#1B365D] flex items-center justify-between gap-4">
+                            <footer className="pt-4 border-t border-[#1B365D] flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                               <span className="text-xs sm:text-sm text-[#94A3B8]">
                                 Status: <strong className="text-[#F8FAFC]">{ord.status}</strong> ·{' '}
                                 {ord.status === 'Entregue' && ord.dataEntrega
@@ -2307,7 +2316,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
       </main>
 
       {/* Rodapé Institucional Silencioso + Conformidade LGPD */}
-      <footer className="relative z-10 border-t border-[#1B365D] bg-[#071324]/92 backdrop-blur-[2px] px-4 sm:px-8 py-10 text-[#94A3B8]">
+      <footer className="relative z-10 w-full max-w-full overflow-x-hidden border-t border-[#1B365D] bg-[#071324]/92 backdrop-blur-[2px] px-4 sm:px-8 py-10 text-[#94A3B8]">
         <div className="max-w-7xl mx-auto flex flex-col gap-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {/* Identidade & Endereço */}
@@ -2406,7 +2415,7 @@ export const PortalView: React.FC<PortalViewProps> = ({
                     className="inline-flex items-center gap-1.5 hover:text-[#F8FAFC] hover:underline"
                   >
                     <Icon name="mail" className="text-[15px] shrink-0 text-[#38BDF8]" />
-                    <span>{safeMailto}</span>
+                    <span className="break-all">{safeMailto}</span>
                   </a>
                 )}
 
