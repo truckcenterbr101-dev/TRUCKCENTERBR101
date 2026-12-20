@@ -91,6 +91,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <img
                 src={sanitizeSafeImageSrc(settings?.logoUrl, '/logo-truck-center.jpeg')}
                 alt={settings?.nome || 'Truck Center BR101'}
+                width={40}
+                height={40}
+                decoding="async"
                 className="w-full h-full object-cover"
               />
             </div>

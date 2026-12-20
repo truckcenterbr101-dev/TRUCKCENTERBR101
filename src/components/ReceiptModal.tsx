@@ -81,6 +81,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 <img
                   src={sanitizeSafeImageSrc(settings.marcaDaguaImagemUrl, '/logo-truck-center.jpeg')}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="max-w-[260px] max-h-[260px] object-contain opacity-[0.09] grayscale"
                 />
               )}
@@ -98,6 +100,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 <img
                   src={sanitizeSafeImageSrc(settings.logoUrl, '/logo-truck-center.jpeg')}
                   alt={settings.nome}
+                  width={56}
+                  height={56}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               </div>

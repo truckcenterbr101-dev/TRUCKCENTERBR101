@@ -124,6 +124,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             <img
               src={logoUrl || '/logo-truck-center.jpeg'}
               alt={workshopName}
+              width={40}
+              height={40}
+              decoding="async"
               className="w-full h-full object-cover"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
@@ -309,6 +312,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             <img
               src={logoUrl || '/logo-truck-center.jpeg'}
               alt={workshopName}
+              width={40}
+              height={40}
+              decoding="async"
               className="w-full h-full object-cover"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';

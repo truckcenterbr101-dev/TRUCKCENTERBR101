@@ -20,7 +20,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import heroTruckImg from '../assets/images/hero_truck_workshop_1797688809039.jpg';
+import heroTruckImg from '../assets/images/hero_truck_workshop_1797688809039.webp';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import {
   getOsChecklistProgress,
@@ -862,6 +862,8 @@ export const PortalView: React.FC<PortalViewProps> = ({
                 src={safeLogoSrc}
                 alt=""
                 aria-hidden="true"
+                width={36}
+                height={36}
                 decoding="async"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
@@ -991,6 +993,8 @@ export const PortalView: React.FC<PortalViewProps> = ({
               <img
                 src={safeLogoSrc}
                 alt=""
+                width={288}
+                height={288}
                 loading="lazy"
                 decoding="async"
                 referrerPolicy="no-referrer"
@@ -1102,6 +1106,8 @@ export const PortalView: React.FC<PortalViewProps> = ({
                     <img
                       src={heroTruckImg}
                       alt="Cavalo mecânico pesado em box industrial da Truck Center BR101"
+                      width={1200}
+                      height={896}
                       fetchPriority="high"
                       decoding="async"
                       referrerPolicy="no-referrer"
